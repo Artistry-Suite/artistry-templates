@@ -1,4 +1,4 @@
-const CACHE = "artistry-templates-v4";
+const CACHE = "artistry-templates-v5";
 const ASSETS = [
   "./",
   "./index.html",
@@ -7,7 +7,10 @@ const ASSETS = [
   "./icons/favicon-32.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
-  "./icons/apple-touch-icon.png"
+  "./icons/apple-touch-icon.png",
+  "./sounds/startup.mp3",
+  "./sounds/click.mp3",
+  "./sounds/coin.mp3"
 ];
 
 self.addEventListener("install", function (event) {
