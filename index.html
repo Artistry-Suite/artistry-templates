@@ -421,7 +421,7 @@
     }
     #toast.show { opacity: 1; transform: translate(-50%, 0); }
     #toast.warn { border-color: var(--gold); }
-  </style>
+</style>
 </head>
 <body class="on-start">
   <div id="app" aria-hidden="true">
@@ -503,6 +503,11 @@
         <button type="button" class="b" data-field="permit" data-value="none" aria-pressed="false" data-i18n="permitNone">No Permit</button>
         <button type="button" class="b" data-field="permit" data-value="notneeded" aria-pressed="false" data-i18n="permitNotNeeded">Not Needed</button>
       </div>
+    </section>
+
+    <section class="s">
+      <label class="lbl" for="comments" data-i18n="addlComments">Additional comments</label>
+      <textarea class="field" id="comments" rows="2" autocapitalize="sentences" data-i18n-ph="addlCommentsPh" placeholder="Optional sentence added to the statement"></textarea>
     </section>
 
     <section class="s" aria-labelledby="cost-label">
@@ -631,10 +636,9 @@
   <script>
     document.getElementById("start-logo").src = document.getElementById("brand-logo").src;
   </script>
-
   <script>
     (function () {
-      var APP_VERSION = "v6.1";
+      var APP_VERSION = "v6.2";
       var SETTINGS_KEY = "artistry-settings";
       var PROJECTS_KEY = "artistry-projects";
       var MUTE_KEY = "artistry-sound-muted";
@@ -650,6 +654,7 @@
           material: "Material", paver: "Paver", travertine: "Travertine", marble: "Marble", porcelain: "Porcelain",
           quotedMaterial: "Quoted Material",
           permit: "Permit", permitIncludes: "Includes Permit", permitNone: "No Permit", permitNotNeeded: "Not Needed",
+          addlComments: "Additional comments", addlCommentsPh: "Optional sentence added to the statement",
           totalCost: "Total Cost", costPh: "e.g. 14500",
           yourStatement: "Your Statement", copyStatement: "Copy Statement", copied: "Copied!", copyFailed: "Copy failed",
           clear: "Clear", emailTemplate: "Email Template", copyEmail: "Copy Email",
@@ -688,6 +693,7 @@
           material: "Material", paver: "Adoquín", travertine: "Travertino", marble: "Mármol", porcelain: "Porcelana",
           quotedMaterial: "Material cotizado",
           permit: "Permiso", permitIncludes: "Incluye permiso", permitNone: "Sin permiso", permitNotNeeded: "No se necesita",
+          addlComments: "Comentarios adicionales", addlCommentsPh: "Oración opcional para la descripción",
           totalCost: "Costo total", costPh: "ej. 14500",
           yourStatement: "Su descripción", copyStatement: "Copiar texto", copied: "¡Copiado!", copyFailed: "No se pudo copiar",
           clear: "Borrar", emailTemplate: "Plantilla de correo", copyEmail: "Copiar correo",
@@ -773,7 +779,7 @@
       var statementEl = $("statement"), emailEl = $("email");
       var copyBtn = $("copy-btn"), copyEmailBtn = $("copy-email-btn"), clearBtn = $("clear-btn");
       var saveBtn = $("save-btn"), saveToSel = $("save-to");
-      var sqftInput = $("sqft"), costInput = $("cost"), clientInput = $("client"), descInput = $("desc");
+      var sqftInput = $("sqft"), costInput = $("cost"), clientInput = $("client"), descInput = $("desc"), commentsInput = $("comments");
       var materialSection = $("material-section");
       var startEl = $("start"), appEl = $("app"), muteBtn = $("mute-btn"), toastEl = $("toast");
       var views = { form: $("view-form"), folders: $("view-folders"), settings: $("view-settings") };
@@ -1015,6 +1021,10 @@
       var EN_JOB_NOUN = { install: "installation", expand: "expansion", repair: "repair", powerwash: "power washing and sealing" };
       var EN_EMAIL_MATERIAL = { paver: "brick paver", travertine: "travertine", marble: "marble", porcelain: "porcelain" };
 
+      function additionalComments() {
+        return (commentsInput.value || "").replace(/\s+/g, " ").trim();
+      }
+
       function permitLine(lang) {
         if (lang === "es") {
           if (state.permit === "includes") return "El precio incluye todos los permisos requeridos.";
@@ -1100,7 +1110,8 @@
         }
 
         body = insertAfterFirstSentence(body, quotedSentence(lang));
-        var paragraph = body + " " + permitLine(lang);
+        var comment = additionalComments();
+        var paragraph = body + " " + (comment ? comment + " " : "") + permitLine(lang);
         return { text: paragraph + "\n\n" + costLine, body: paragraph, costLine: costLine, hint: false };
       }
 
@@ -1277,6 +1288,7 @@
         clientInput.classList.remove("need");
         render();
       });
+      commentsInput.addEventListener("input", function () { render(); });
       saveToSel.addEventListener("change", function () {
         saveToManual = true;
         playSound("click");
@@ -1349,7 +1361,7 @@
         emailLang = settings.tplLang;
         editingId = null;
         saveToManual = false;
-        sqftInput.value = ""; costInput.value = ""; clientInput.value = ""; descInput.value = "";
+        sqftInput.value = ""; costInput.value = ""; clientInput.value = ""; descInput.value = ""; commentsInput.value = "";
         clientInput.classList.remove("need");
         [copyBtn, copyEmailBtn, saveBtn].forEach(function (b) {
           if (flashTimers[b.id]) clearTimeout(flashTimers[b.id]);
@@ -1378,7 +1390,8 @@
           description: descInput.value.trim(),
           data: {
             area: state.area, job: state.job, sqft: state.sqft, material: state.material,
-            quoted: state.quoted, permit: state.permit, cost: state.cost
+            quoted: state.quoted, permit: state.permit, cost: state.cost,
+            comments: commentsInput.value.trim()
           },
           lang: outLang,
           emailLang: emailLang,
@@ -1421,6 +1434,7 @@
         editingId = p.id;
         clientInput.value = p.client || "";
         descInput.value = p.description || "";
+        commentsInput.value = d.comments || "";
         sqftInput.value = state.sqft;
         costInput.value = state.cost;
         clientInput.classList.remove("need");
