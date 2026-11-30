@@ -526,7 +526,13 @@
     <section class="s" aria-labelledby="email-label">
       <h2 id="email-label" data-i18n="emailTemplate">Email Template</h2>
       <div class="out" id="email" aria-live="polite"></div>
-      <button type="button" class="copy" id="copy-email-btn" data-sound="none" data-i18n="copyEmail">Copy Email</button>
+      <div class="row">
+        <button type="button" class="copy" id="copy-email-btn" data-sound="none" data-i18n="copyEmail">Copy Email</button>
+        <div class="lang-toggle" role="group" aria-label="Email language" id="email-lang">
+          <button type="button" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang="es" aria-pressed="false">ES</button>
+        </div>
+      </div>
     </section>
 
     <section class="s">
@@ -628,7 +634,7 @@
 
   <script>
     (function () {
-      var APP_VERSION = "v6";
+      var APP_VERSION = "v6.1";
       var SETTINGS_KEY = "artistry-settings";
       var PROJECTS_KEY = "artistry-projects";
       var MUTE_KEY = "artistry-sound-muted";
@@ -670,7 +676,7 @@
           backupCount: "{n} saved project(s). Save the backup file somewhere safe, like Google Drive or your email.",
           backupDone: "Backup file created", backupNone: "There are no saved projects to back up yet.",
           restoreDone: "Restored {n} project(s)", restoreBad: "That file isn't an Artistry Templates backup.",
-          muteAria: "Mute sounds", unmuteAria: "Unmute sounds", outLangAria: "Statement language",
+          muteAria: "Mute sounds", unmuteAria: "Unmute sounds", outLangAria: "Statement language", emailLangAria: "Email language",
           version: "Artistry Templates · version {v}"
         },
         es: {
@@ -708,7 +714,7 @@
           backupCount: "{n} proyecto(s) guardado(s). Guarde el archivo de respaldo en un lugar seguro, como Google Drive o su correo.",
           backupDone: "Archivo de respaldo creado", backupNone: "Todavía no hay proyectos guardados para respaldar.",
           restoreDone: "Se restauraron {n} proyecto(s)", restoreBad: "Ese archivo no es un respaldo de Artistry Templates.",
-          muteAria: "Silenciar sonidos", unmuteAria: "Activar sonidos", outLangAria: "Idioma de la descripción",
+          muteAria: "Silenciar sonidos", unmuteAria: "Activar sonidos", outLangAria: "Idioma de la descripción", emailLangAria: "Idioma del correo",
           version: "Artistry Templates · versión {v}"
         }
       };
@@ -759,6 +765,7 @@
       }
       var state = blankState();
       var outLang = settings.tplLang;
+      var emailLang = settings.tplLang;
       var editingId = null;
       var saveToManual = false;
 
@@ -1158,16 +1165,12 @@
         }
         statementEl.dataset.copyText = st.hint ? "" : st.text;
 
-        var em = buildEmail(outLang);
+        var em = buildEmail(emailLang);
         emailEl.innerHTML = em.hint ? '<span class="hint">' + escapeHtml(em.text) + "</span>" : highlightPlaceholders(em.text);
         emailEl.dataset.copyText = em.hint ? "" : em.text;
 
-        var langBtns = document.querySelectorAll("#out-lang button");
-        for (var i = 0; i < langBtns.length; i++) {
-          var on = langBtns[i].getAttribute("data-lang") === outLang;
-          langBtns[i].classList.toggle("on", on);
-          langBtns[i].setAttribute("aria-pressed", on ? "true" : "false");
-        }
+        syncLangToggle("out-lang", outLang);
+        syncLangToggle("email-lang", emailLang);
         if (!saveToManual) renderSaveTo();
       }
 
@@ -1178,6 +1181,15 @@
           var on = state[f] !== "" && buttons[i].getAttribute("data-value") === state[f];
           buttons[i].classList.toggle("on", on);
           buttons[i].setAttribute("aria-pressed", on ? "true" : "false");
+        }
+      }
+
+      function syncLangToggle(id, lang) {
+        var btns = document.querySelectorAll("#" + id + " button");
+        for (var i = 0; i < btns.length; i++) {
+          var on = btns[i].getAttribute("data-lang") === lang;
+          btns[i].classList.toggle("on", on);
+          btns[i].setAttribute("aria-pressed", on ? "true" : "false");
         }
       }
 
@@ -1205,6 +1217,7 @@
         nodes = document.querySelectorAll("[data-i18n-aria]");
         for (i = 0; i < nodes.length; i++) nodes[i].setAttribute("aria-label", t(nodes[i].getAttribute("data-i18n-aria")));
         $("out-lang").setAttribute("aria-label", t("outLangAria"));
+        $("email-lang").setAttribute("aria-label", t("emailLangAria"));
         if (!copyBtn.classList.contains("copied")) copyBtn.textContent = t("copyStatement");
         if (!copyEmailBtn.classList.contains("copied")) copyEmailBtn.textContent = t("copyEmail");
         if (!saveBtn.classList.contains("copied")) saveBtn.textContent = t("save");
@@ -1237,6 +1250,12 @@
         var b = e.target.closest("button[data-lang]");
         if (!b) return;
         outLang = b.getAttribute("data-lang");
+        render();
+      });
+      $("email-lang").addEventListener("click", function (e) {
+        var b = e.target.closest("button[data-lang]");
+        if (!b) return;
+        emailLang = b.getAttribute("data-lang");
         render();
       });
 
@@ -1327,6 +1346,7 @@
       function resetForm() {
         state = blankState();
         outLang = settings.tplLang;
+        emailLang = settings.tplLang;
         editingId = null;
         saveToManual = false;
         sqftInput.value = ""; costInput.value = ""; clientInput.value = ""; descInput.value = "";
@@ -1350,7 +1370,7 @@
         var list = loadProjects();
         var now = new Date().toISOString();
         var folder = saveToSel.value || autoFolder() || "driveways";
-        var st = buildStatement(outLang), em = buildEmail(outLang);
+        var st = buildStatement(outLang), em = buildEmail(emailLang);
         var record = {
           id: editingId || ("p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)),
           folder: folder,
@@ -1361,6 +1381,7 @@
             quoted: state.quoted, permit: state.permit, cost: state.cost
           },
           lang: outLang,
+          emailLang: emailLang,
           statement: st.hint ? "" : st.text,
           email: em.hint ? "" : em.text,
           created: now,
@@ -1396,6 +1417,7 @@
           quoted: d.quoted || "", permit: d.permit || "", cost: d.cost || ""
         };
         outLang = p.lang === "es" ? "es" : "en";
+        emailLang = (p.emailLang || p.lang) === "es" ? "es" : "en";
         editingId = p.id;
         clientInput.value = p.client || "";
         descInput.value = p.description || "";
@@ -1508,7 +1530,7 @@
         settings[key] = val;
         saveSettings();
         if (key === "appLang") applyLanguage();
-        else if (key === "tplLang") { outLang = val; render(); }
+        else if (key === "tplLang") { outLang = val; emailLang = val; render(); }
         else if (key === "theme") applyTheme();
         else if (key === "defaultPermit" && !editingId && !state.job) { state.permit = val; syncButtons(); render(); }
         renderSettings();
