@@ -1,6 +1,6 @@
 # Artistry Templates
 
-A mobile web app for hardscaping contractors. Tap the job details and copy a ready-to-send project statement.
+A mobile web app for hardscaping contractors. Tap the job details to build a ready-to-send project statement and client email in English or Spanish, then save each project to folders.
 
 **Open the app:** [https://artistry-suite.github.io/artistry-templates/](https://artistry-suite.github.io/artistry-templates/)
 
