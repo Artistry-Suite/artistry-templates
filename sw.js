@@ -1,4 +1,4 @@
-const CACHE = "artistry-templates-v7-3";
+const CACHE = "artistry-templates-v7-4";
 const CACHE_PREFIX = "artistry-templates-";
 const ASSETS = [
   "./",
@@ -11,7 +11,6 @@ const ASSETS = [
   "./icons/icon-192-maskable.png",
   "./icons/icon-512-maskable.png",
   "./icons/apple-touch-icon.png",
-  "./sounds/startup.mp3",
   "./sounds/click.mp3",
   "./sounds/coin.mp3"
 ];
