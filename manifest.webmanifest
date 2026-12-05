@@ -1,6 +1,6 @@
 {
   "name": "Artistry Templates",
-  "short_name": "Artistry",
+  "short_name": "Templates",
   "description": "Build a one-paragraph hardscaping project statement you can copy and send.",
   "start_url": "./",
   "scope": "./",
@@ -9,17 +9,9 @@
   "background_color": "#000000",
   "theme_color": "#000000",
   "icons": [
-    {
-      "src": "icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
