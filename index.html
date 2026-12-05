@@ -422,6 +422,20 @@
     }
     #toast.show { opacity: 1; transform: translate(-50%, 0); }
     #toast.warn { border-color: var(--gold); }
+
+    .ghost.small, .primary.small { min-height: 42px; padding: 10px; font-size: 15px; width: 100%; }
+    .hint { font-size: 13px; color: var(--muted-text); margin: 6px 2px 0; line-height: 1.4; }
+    .hint.warn { color: var(--gold); font-weight: 600; }
+    .hint.bad { color: var(--danger); font-weight: 600; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 360px) { .grid2 { grid-template-columns: 1fr; } }
+    .pick { margin: 0 0 4px; }
+    .pick-panel { border: 1px solid var(--accent-2); border-radius: 12px; padding: 10px; margin: 0 0 12px; }
+    .pick-list { max-height: 260px; overflow-y: auto; margin: 6px 0; display: flex; flex-direction: column; gap: 6px; }
+    .pick-item { display: flex; flex-direction: column; align-items: flex-start; text-align: left; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--btn-border); background: var(--btn-bg); color: var(--text); cursor: pointer; font-family: inherit; }
+    .pick-item .pn { font-weight: 700; font-size: 15px; }
+    .pick-item .pa { font-size: 13px; color: var(--muted-text); margin-top: 2px; }
+    #sheet-sync { min-height: 1.2em; }
 </style>
 </head>
 <body class="on-start">
@@ -446,8 +460,36 @@
     <div class="editing hidden" id="editing-banner"></div>
 
     <section class="s">
-      <label class="lbl" for="client" data-i18n="clientName">Client Name</label>
-      <input class="field" id="client" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="next" data-i18n-ph="clientPh" placeholder="e.g. John Smith">
+      <h2 data-i18n="client">Client</h2>
+      <button type="button" class="ghost small pick" id="pick-btn"><span data-i18n="pickClient">Pick client from list</span></button>
+      <div id="pick-panel" class="pick-panel hidden">
+        <input class="field" id="pick-search" type="search" autocomplete="off" autocapitalize="off" data-i18n-ph="pickSearchPh" placeholder="Search by name, street, or city">
+        <p class="hint" id="pick-status"></p>
+        <div id="pick-list" class="pick-list"></div>
+        <button type="button" class="ghost small" id="pick-close" data-i18n="close">Close</button>
+      </div>
+      <label class="lbl second" for="client" data-i18n="clientName">Name</label>
+      <input class="field" id="client" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" data-i18n-ph="clientPh" placeholder="e.g. John Smith">
+      <label class="lbl second" for="street" data-i18n="street">Street</label>
+      <input class="field" id="street" type="text" autocomplete="street-address" autocapitalize="words" enterkeyhint="next" data-i18n-ph="streetPh" placeholder="e.g. 123 Green Ave">
+      <label class="lbl second" for="city" data-i18n="city">City</label>
+      <input class="field" id="city" type="text" autocomplete="address-level2" autocapitalize="words" enterkeyhint="next" data-i18n-ph="cityPh" placeholder="e.g. Palm Beach Gardens">
+      <div class="grid2">
+        <div>
+          <label class="lbl second" for="state" data-i18n="state">State</label>
+          <input class="field" id="state" type="text" autocomplete="address-level1" autocapitalize="characters" maxlength="2" enterkeyhint="next" data-i18n-ph="statePh" placeholder="FL" spellcheck="false">
+        </div>
+        <div>
+          <label class="lbl second" for="zip" data-i18n="zip">Zip</label>
+          <input class="field" id="zip" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="10" enterkeyhint="next" data-i18n-ph="zipPh" placeholder="e.g. 33410" spellcheck="false">
+        </div>
+      </div>
+      <label class="lbl second" for="phone" data-i18n="phone">Phone</label>
+      <input class="field" id="phone" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" data-i18n-ph="phonePh" placeholder="e.g. (561) 555-1234">
+      <label class="lbl second" for="client-email" data-i18n="clientEmail">Email</label>
+      <input class="field" id="client-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" data-i18n-ph="emailPh" placeholder="e.g. jane@email.com">
+      <p class="hint" data-i18n="contactHint">Fill in whatever you have. Missing or corrected info is added to that client's row when you hit Save.</p>
+      <p class="hint warn hidden" id="contact-warn"></p>
       <label class="lbl second" for="desc" data-i18n="projectDesc">Project Description</label>
       <textarea class="field" id="desc" rows="2" autocapitalize="sentences" data-i18n-ph="descPh" placeholder="Short note about the project"></textarea>
     </section>
@@ -545,6 +587,7 @@
       <label class="lbl" for="save-to" data-i18n="saveTo">Save to</label>
       <select class="field" id="save-to"></select>
       <button type="button" class="primary" id="save-btn" data-sound="none" data-i18n="save">Save</button>
+      <p class="hint" id="sheet-sync"></p>
     </section>
   </div>
 
@@ -604,6 +647,18 @@
       </div>
 
       <div class="set-row">
+        <p class="t" data-i18n="sheetTitle">Client list connection</p>
+        <p class="d" data-i18n="sheetD">Lets you pick clients from your Artistry Suite Data sheet.</p>
+        <p class="hint" data-i18n="sheetShared">Shared with other Artistry apps on this device</p>
+        <label class="lbl" for="sheet-url" data-i18n="sheetUrl">Connection URL</label>
+        <input class="field" id="sheet-url" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec">
+        <label class="lbl second" for="sheet-key" data-i18n="sheetKey">Private key</label>
+        <input class="field" id="sheet-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-ph="sheetKeyPh" placeholder="Paste your key">
+        <button type="button" class="primary" id="sheet-test" data-i18n="testConn">Test connection</button>
+        <p class="hint" id="sheet-status"></p>
+      </div>
+
+      <div class="set-row">
         <p class="t" data-i18n="backup">Backup &amp; Restore</p>
         <p class="d" id="backup-count"></p>
         <button type="button" class="primary" id="backup-btn" data-i18n="backupBtn">Back Up Saved Projects</button>
@@ -639,15 +694,18 @@
   </script>
   <script>
     (function () {
-      var APP_VERSION = "v6.2";
+      var APP_VERSION = "v7.0";
       var SETTINGS_KEY = "artistry-settings";
       var PROJECTS_KEY = "artistry-projects";
       var MUTE_KEY = "artistry-sound-muted";
+      var SUITE_CONN_KEY = "artistry-suite-connection";
+      var CLIENTS_KEY = "at-clients";
+      var QUEUE_KEY = "at-sheet-queue";
 
       /* ---------------- UI text ---------------- */
       var UI = {
         en: {
-          home: "Home", clientName: "Client Name", clientPh: "e.g. John Smith",
+          home: "Home", client: "Client", clientName: "Name", clientPh: "e.g. John Smith",
           projectDesc: "Project Description", descPh: "Short note about the project",
           area: "Area", driveway: "Driveway", patio: "Patio", poolDeck: "Pool Deck", walkway: "Walkway",
           jobType: "Job Type", install: "Install", expand: "Expand", repair: "Repair", powerwash: "Power Wash / Seal",
@@ -670,7 +728,7 @@
           deleted: "Project deleted",
           editing: "Editing saved project: {name} ({folder}). Save updates it.",
           savedTo: "Saved to {folder}", updatedIn: "Updated in {folder}",
-          needName: "Please enter the client name first.",
+          needName: "Please enter the name first.",
           statementHint: "Select a job type to generate your statement.",
           emailHint: "Select a job type to generate the email.",
           appLanguage: "App language", appLanguageD: "Buttons, labels, folders and the start screen.",
@@ -683,10 +741,32 @@
           backupDone: "Backup file created", backupNone: "There are no saved projects to back up yet.",
           restoreDone: "Restored {n} project(s)", restoreBad: "That file isn't an Artistry Templates backup.",
           muteAria: "Mute sounds", unmuteAria: "Unmute sounds", outLangAria: "Statement language", emailLangAria: "Email language",
+          street: "Street", streetPh: "e.g. 123 Green Ave",
+          city: "City", cityPh: "e.g. Palm Beach Gardens",
+          state: "State", statePh: "FL",
+          zip: "Zip", zipPh: "e.g. 33410",
+          phone: "Phone", phonePh: "e.g. (561) 555-1234",
+          clientEmail: "Email", emailPh: "e.g. jane@email.com",
+          contactHint: "Fill in whatever you have. Missing or corrected info is added to that client's row when you hit Save.",
+          emailWarn: "That email doesn't look quite right. You can still save.",
+          zipWarn: "Zip should be 5 digits (or 9 with a dash).",
+          phoneWarn: "That phone number looks short. You can still save.",
+          pickClient: "Pick client from list", pickSearchPh: "Search by name, street, or city", close: "Close",
+          pickNeedSetup: "The client list isn't connected yet. Go to Settings > Client list connection and enter the URL and key. You can keep typing the client by hand until then.",
+          goSettings: "Open Settings", pickLoading: "Loading clients…", pickNone: "No clients match.", pickEmpty: "The list is empty.",
+          pickFresh: "{n} clients · updated just now", pickCached: "Offline or unreachable. Showing the saved list ({n} clients, saved {when}).",
+          pickFailNoCache: "Couldn't reach the client list and nothing is saved on this phone yet.",
+          picked: "Filled in {name}",
+          savedSheet: "Saved to sheet", willSync: "Will sync when online", syncPending: "Waiting to sync to the sheet…",
+          sheetTitle: "Client list connection", sheetD: "Lets you pick clients from your Artistry Suite Data sheet.",
+          sheetShared: "Shared with other Artistry apps on this device",
+          sheetUrl: "Connection URL", sheetKey: "Private key", sheetKeyPh: "Paste your key", testConn: "Test connection",
+          testing: "Testing…", testNeed: "Enter the URL and the key first.", testOk: "Connected. Found {n} clients.",
+          testBadKey: "The URL answered but rejected the key. Check the key.", testFail: "Couldn't connect. Check the URL, your internet, and that the script is deployed for Anyone.",
           version: "Artistry Templates · version {v}"
         },
         es: {
-          home: "Inicio", clientName: "Nombre del cliente", clientPh: "ej. Juan Pérez",
+          home: "Inicio", client: "Cliente", clientName: "Nombre", clientPh: "ej. Juan Pérez",
           projectDesc: "Descripción del proyecto", descPh: "Nota breve sobre el proyecto",
           area: "Área", driveway: "Entrada de autos", patio: "Patio", poolDeck: "Deck de piscina", walkway: "Pasillo",
           jobType: "Tipo de trabajo", install: "Instalar", expand: "Ampliar", repair: "Reparar", powerwash: "Lavado a presión / Sellado",
@@ -709,7 +789,7 @@
           deleted: "Proyecto eliminado",
           editing: "Editando proyecto guardado: {name} ({folder}). Guardar lo actualiza.",
           savedTo: "Guardado en {folder}", updatedIn: "Actualizado en {folder}",
-          needName: "Primero escriba el nombre del cliente.",
+          needName: "Primero escriba el nombre.",
           statementHint: "Seleccione un tipo de trabajo para generar su descripción.",
           emailHint: "Seleccione un tipo de trabajo para generar el correo.",
           appLanguage: "Idioma de la app", appLanguageD: "Botones, etiquetas, archivos y la pantalla de inicio.",
@@ -722,6 +802,28 @@
           backupDone: "Archivo de respaldo creado", backupNone: "Todavía no hay proyectos guardados para respaldar.",
           restoreDone: "Se restauraron {n} proyecto(s)", restoreBad: "Ese archivo no es un respaldo de Artistry Templates.",
           muteAria: "Silenciar sonidos", unmuteAria: "Activar sonidos", outLangAria: "Idioma de la descripción", emailLangAria: "Idioma del correo",
+          street: "Calle", streetPh: "ej. 123 Green Ave",
+          city: "Ciudad", cityPh: "ej. Palm Beach Gardens",
+          state: "Estado", statePh: "FL",
+          zip: "Código postal", zipPh: "ej. 33410",
+          phone: "Teléfono", phonePh: "ej. (561) 555-1234",
+          clientEmail: "Correo electrónico", emailPh: "ej. jane@email.com",
+          contactHint: "Complete lo que tenga. Lo que falte o se corrija se agrega a la fila de ese cliente al pulsar Guardar.",
+          emailWarn: "Ese correo no se ve bien. Aun así puede guardar.",
+          zipWarn: "El código postal debe tener 5 dígitos (o 9 con un guion).",
+          phoneWarn: "Ese teléfono se ve corto. Aun así puede guardar.",
+          pickClient: "Elegir cliente de la lista", pickSearchPh: "Buscar por nombre, calle o ciudad", close: "Cerrar",
+          pickNeedSetup: "La lista de clientes aún no está conectada. Vaya a Configuración > Conexión de la lista de clientes e ingrese la URL y la clave. Mientras tanto puede escribir el cliente a mano.",
+          goSettings: "Abrir Configuración", pickLoading: "Cargando clientes…", pickNone: "Ningún cliente coincide.", pickEmpty: "La lista está vacía.",
+          pickFresh: "{n} clientes · actualizado ahora", pickCached: "Sin conexión o no se pudo alcanzar. Mostrando la lista guardada ({n} clientes, guardada {when}).",
+          pickFailNoCache: "No se pudo conectar y todavía no hay lista guardada en este teléfono.",
+          picked: "Se llenó {name}",
+          savedSheet: "Guardado en la hoja", willSync: "Se sincronizará cuando haya conexión", syncPending: "Esperando para sincronizar con la hoja…",
+          sheetTitle: "Conexión de la lista de clientes", sheetD: "Le permite elegir clientes de su hoja Artistry Suite Data.",
+          sheetShared: "Compartida con otras apps de Artistry en este dispositivo",
+          sheetUrl: "URL de conexión", sheetKey: "Clave privada", sheetKeyPh: "Pegue su clave", testConn: "Probar conexión",
+          testing: "Probando…", testNeed: "Primero ingrese la URL y la clave.", testOk: "Conectado. Se encontraron {n} clientes.",
+          testBadKey: "La URL respondió, pero rechazó la clave. Revise la clave.", testFail: "No se pudo conectar. Revise la URL, su conexión a internet y que el script esté publicado para Cualquiera.",
           version: "Artistry Templates · versión {v}"
         }
       };
@@ -734,18 +836,49 @@
 
       /* ---------------- settings ---------------- */
       var settings = { appLang: "en", tplLang: "en", theme: "dark", defaultPermit: "none" };
+      var rawSettings = null;
       try {
-        var savedSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
-        if (savedSettings && typeof savedSettings === "object") {
-          for (var k in settings) if (savedSettings[k]) settings[k] = savedSettings[k];
+        rawSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+        if (rawSettings && typeof rawSettings === "object") {
+          for (var k in settings) if (rawSettings[k]) settings[k] = rawSettings[k];
         }
       } catch (err) {}
       var muted = false;
       try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch (err) {}
+      var connection = { url: "", key: "" };
 
-      function saveSettings() {
-        try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (err) {}
+      function cleanSettings() {
+        return { appLang: settings.appLang, tplLang: settings.tplLang, theme: settings.theme, defaultPermit: settings.defaultPermit };
       }
+      function saveSettings() {
+        try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(cleanSettings())); } catch (err) {}
+      }
+      function readSharedConnection() {
+        try {
+          var c = JSON.parse(localStorage.getItem(SUITE_CONN_KEY) || "null");
+          if (c && typeof c === "object" && (c.url || c.key)) {
+            if (c.url) connection.url = String(c.url);
+            if (c.key) connection.key = String(c.key);
+            return true;
+          }
+        } catch (err) {}
+        return false;
+      }
+      function writeSharedConnection() {
+        try {
+          localStorage.setItem(SUITE_CONN_KEY, JSON.stringify({ url: connection.url || "", key: connection.key || "" }));
+        } catch (err) {}
+      }
+      function saveConnection() { writeSharedConnection(); }
+      (function migrateConnection() {
+        if (readSharedConnection()) return;
+        if (rawSettings && (rawSettings.sheetUrl || rawSettings.sheetKey)) {
+          connection.url = String(rawSettings.sheetUrl || "");
+          connection.key = String(rawSettings.sheetKey || "");
+          if (connection.url || connection.key) writeSharedConnection();
+          saveSettings();
+        }
+      })();
       function t(key, vars) {
         var table = UI[settings.appLang] || UI.en;
         return fmt(table[key] != null ? table[key] : (UI.en[key] || key), vars);
@@ -775,12 +908,17 @@
       var emailLang = settings.tplLang;
       var editingId = null;
       var saveToManual = false;
+      var pickedClient = null;
+      var sheetBaseline = null;
+      var lastSyncKey = "";
 
       var $ = function (id) { return document.getElementById(id); };
       var statementEl = $("statement"), emailEl = $("email");
       var copyBtn = $("copy-btn"), copyEmailBtn = $("copy-email-btn"), clearBtn = $("clear-btn");
       var saveBtn = $("save-btn"), saveToSel = $("save-to");
       var sqftInput = $("sqft"), costInput = $("cost"), clientInput = $("client"), descInput = $("desc"), commentsInput = $("comments");
+      var streetInput = $("street"), cityInput = $("city"), stateInput = $("state");
+      var zipInput = $("zip"), phoneInput = $("phone"), clientEmailInput = $("client-email");
       var materialSection = $("material-section");
       var startEl = $("start"), appEl = $("app"), muteBtn = $("mute-btn"), toastEl = $("toast");
       var views = { form: $("view-form"), folders: $("view-folders"), settings: $("view-settings") };
@@ -1238,6 +1376,8 @@
         renderSaveTo();
         renderEditing();
         render();
+        renderContactWarn();
+        if (lastSyncKey) setSyncStatus(t(lastSyncKey), lastSyncKey === "willSync" ? "warn" : "");
         if (currentView === "folders") renderFolders();
         renderSettings();
       }
@@ -1290,6 +1430,14 @@
         render();
       });
       commentsInput.addEventListener("input", function () { render(); });
+      [streetInput, cityInput, zipInput, phoneInput, clientEmailInput].forEach(function (el) {
+        el.addEventListener("input", function () { renderContactWarn(); });
+      });
+      stateInput.addEventListener("input", function () {
+        var cur = stateInput.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2);
+        if (stateInput.value !== cur) stateInput.value = cur;
+        renderContactWarn();
+      });
       saveToSel.addEventListener("change", function () {
         saveToManual = true;
         playSound("click");
@@ -1363,6 +1511,12 @@
         editingId = null;
         saveToManual = false;
         sqftInput.value = ""; costInput.value = ""; clientInput.value = ""; descInput.value = ""; commentsInput.value = "";
+        streetInput.value = ""; cityInput.value = ""; stateInput.value = "";
+        zipInput.value = ""; phoneInput.value = ""; clientEmailInput.value = "";
+        pickedClient = null; sheetBaseline = null; lastSyncKey = "";
+        setSyncStatus("");
+        closePicker();
+        renderContactWarn();
         clientInput.classList.remove("need");
         [copyBtn, copyEmailBtn, saveBtn].forEach(function (b) {
           if (flashTimers[b.id]) clearTimeout(flashTimers[b.id]);
@@ -1389,6 +1543,14 @@
           folder: folder,
           client: clientInput.value.trim(),
           description: descInput.value.trim(),
+          street: streetInput.value.trim(),
+          city: cityInput.value.trim(),
+          state: stateInput.value.trim().toUpperCase(),
+          zip: zipInput.value.trim(),
+          phone: phoneInput.value.trim(),
+          clientEmail: clientEmailInput.value.trim(),
+          clientId: (pickedClient && pickedClient.id) || "",
+          sheetSnapshot: sheetBaseline || null,
           data: {
             area: state.area, job: state.job, sqft: state.sqft, material: state.material,
             quoted: state.quoted, permit: state.permit, cost: state.cost,
@@ -1416,10 +1578,12 @@
         if (!storeProjects(list)) { toast("Storage full", true); return; }
         editingId = record.id;
         saveToManual = true;
+        if (record.clientId) pickedClient = { id: record.clientId, name: record.client };
         playSound("coin");
         flash(saveBtn, "save", t("saved"), true);
         toast(t(updated ? "updatedIn" : "savedTo", { folder: folderName(folder) }));
         renderEditing();
+        syncProjectToSheet(record);
       });
 
       function openProject(id) {
@@ -1436,15 +1600,25 @@
         clientInput.value = p.client || "";
         descInput.value = p.description || "";
         commentsInput.value = d.comments || "";
+        streetInput.value = p.street || "";
+        cityInput.value = p.city || "";
+        stateInput.value = (p.state || "").toUpperCase();
+        zipInput.value = p.zip || "";
+        phoneInput.value = p.phone || "";
+        clientEmailInput.value = p.clientEmail || p.emailAddress || "";
+        pickedClient = p.clientId ? { id: p.clientId, name: p.client || "" } : null;
+        sheetBaseline = p.sheetSnapshot || (p.clientId ? snapshotFromCache(p.clientId) : null) || null;
         sqftInput.value = state.sqft;
         costInput.value = state.cost;
         clientInput.classList.remove("need");
+        renderContactWarn();
         syncButtons();
         saveToManual = true;
         renderSaveTo();
         saveToSel.value = p.folder;
         renderEditing();
         render();
+        refreshOpenSyncStatus();
         showView("form");
       }
 
@@ -1535,6 +1709,9 @@
           segs[i].setAttribute("aria-pressed", on ? "true" : "false");
         }
         $("backup-count").textContent = t("backupCount", { n: loadProjects().length });
+        readSharedConnection();
+        if (document.activeElement !== $("sheet-url")) $("sheet-url").value = connection.url || "";
+        if (document.activeElement !== $("sheet-key")) $("sheet-key").value = connection.key || "";
       }
 
       $("view-settings").addEventListener("click", function (e) {
@@ -1575,7 +1752,7 @@
           app: "artistry-templates",
           version: APP_VERSION,
           exported: new Date().toISOString(),
-          settings: settings,
+          settings: cleanSettings(),
           projects: list
         };
         var json = JSON.stringify(payload, null, 2);
@@ -1627,17 +1804,418 @@
         reader.readAsText(file);
       });
 
+
+      /* ---------------- client list (Google Sheet via Apps Script) ---------------- */
+      function looksLikeEmail(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || "").trim()); }
+      function looksLikeZip(s) { return /^\d{5}(-\d{4})?$/.test(String(s || "").trim()); }
+      function phoneDigits(s) { return String(s || "").replace(/\D/g, ""); }
+      function looksLikePhone(s) {
+        var d = phoneDigits(s);
+        return d.length === 10 || (d.length === 11 && d.charAt(0) === "1");
+      }
+      function renderContactWarn() {
+        var el = $("contact-warn"); if (!el) return;
+        var msgs = [];
+        if ((clientEmailInput.value || "").trim() && !looksLikeEmail(clientEmailInput.value)) msgs.push(t("emailWarn"));
+        if ((zipInput.value || "").trim() && !looksLikeZip(zipInput.value)) msgs.push(t("zipWarn"));
+        if ((phoneInput.value || "").trim() && !looksLikePhone(phoneInput.value)) msgs.push(t("phoneWarn"));
+        el.textContent = msgs.join(" ");
+        el.classList.toggle("hidden", !msgs.length);
+      }
+      function fillContact(src) {
+        src = src || {};
+        clientInput.value = src.name || src.client || "";
+        streetInput.value = src.street || "";
+        cityInput.value = src.city || "";
+        stateInput.value = (src.state || "").toUpperCase();
+        zipInput.value = src.zip || "";
+        phoneInput.value = src.phone || "";
+        clientEmailInput.value = src.email || src.clientEmail || "";
+        clientInput.classList.remove("need");
+        renderContactWarn();
+      }
+      function contactFromForm() {
+        return {
+          name: clientInput.value.trim(),
+          street: streetInput.value.trim(),
+          city: cityInput.value.trim(),
+          state: stateInput.value.trim().toUpperCase(),
+          zip: zipInput.value.trim(),
+          phone: phoneInput.value.trim(),
+          email: clientEmailInput.value.trim()
+        };
+      }
+      function contactSnapshot(src) {
+        src = src || {};
+        return {
+          name: String(src.name || src.client || "").trim(),
+          street: String(src.street || "").trim(),
+          city: String(src.city || "").trim(),
+          state: String(src.state || "").trim().toUpperCase(),
+          zip: String(src.zip || "").trim(),
+          phone: String(src.phone || "").trim(),
+          email: String(src.email || src.clientEmail || "").trim()
+        };
+      }
+      function contactFromRec(rec) {
+        return {
+          name: rec.client || rec.name || "",
+          street: rec.street || "",
+          city: rec.city || "",
+          state: rec.state || "",
+          zip: rec.zip || "",
+          phone: rec.phone || "",
+          email: rec.clientEmail || rec.email || ""
+        };
+      }
+      function snapshotFromCache(id) {
+        if (!id) return null;
+        var c = loadCache();
+        if (!c) return null;
+        for (var i = 0; i < c.clients.length; i++) if (c.clients[i].id === id) return contactSnapshot(c.clients[i]);
+        return null;
+      }
+      function findCachedRow(id) {
+        var c = loadCache();
+        if (!c || !id) return null;
+        for (var i = 0; i < c.clients.length; i++) if (c.clients[i].id === id) return c.clients[i];
+        return null;
+      }
+      function setSyncStatus(msg, kind) {
+        var el = $("sheet-sync"); if (!el) return;
+        el.textContent = msg || "";
+        el.className = "hint" + (kind ? " " + kind : "");
+      }
+      function refreshOpenSyncStatus() {
+        if (!sheetConfigured()) { lastSyncKey = ""; setSyncStatus(""); return; }
+        var q = loadQueue();
+        if (editingId && q.some(function (x) { return x.projectId === editingId; })) {
+          lastSyncKey = "willSync";
+          setSyncStatus(t("willSync"), "warn");
+        } else {
+          lastSyncKey = "";
+          setSyncStatus("");
+        }
+      }
+      function normKey(name, street) {
+        return String(name || "").trim().toLowerCase().replace(/\s+/g, " ") + "\t" + String(street || "").trim().toLowerCase().replace(/\s+/g, " ");
+      }
+      function findClientMatch(list, name, street) {
+        if (!list) return null;
+        var key = normKey(name, street);
+        if (!String(name || "").trim() && !String(street || "").trim()) return null;
+        for (var i = 0; i < list.length; i++) {
+          if (normKey(list[i].name, list[i].street) === key) return list[i];
+        }
+        return null;
+      }
+      function loadQueue() {
+        try { var q = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); return Array.isArray(q) ? q : []; } catch (err) { return []; }
+      }
+      function storeQueue(q) { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (err) {} }
+      function queueWrite(projectId, client) {
+        var q = loadQueue().filter(function (x) { return x.projectId !== projectId; });
+        q.push({ projectId: projectId, client: client, queued: new Date().toISOString() });
+        storeQueue(q);
+      }
+      function patchSavedProject(projectId, fields) {
+        var list = loadProjects(), changed = false;
+        list.forEach(function (x) {
+          if (x.id !== projectId) return;
+          Object.keys(fields).forEach(function (k) { x[k] = fields[k]; });
+          changed = true;
+        });
+        if (changed) storeProjects(list);
+        if (editingId === projectId && fields.clientId) {
+          pickedClient = pickedClient || { id: fields.clientId, name: clientInput.value.trim() };
+          pickedClient.id = fields.clientId;
+        }
+      }
+      function patchClientCache(row) {
+        if (!row || !row.id) return;
+        var c = loadCache();
+        var list = c ? c.clients.slice() : [];
+        var i = -1;
+        list.forEach(function (x, n) { if (x.id === row.id) i = n; });
+        var next = i >= 0 ? Object.assign({}, list[i], row) : Object.assign({ phone: "", email: "", city: "", state: "", zip: "", street: "" }, row);
+        if (i >= 0) list[i] = next; else list.push(next);
+        saveCache(list);
+        pickList = list;
+      }
+      function sheetConfigured() { return !!(connection.url && connection.key); }
+      function loadCache() {
+        try {
+          var c = JSON.parse(localStorage.getItem(CLIENTS_KEY) || "null");
+          return c && Array.isArray(c.clients) ? c : null;
+        } catch (err) { return null; }
+      }
+      function saveCache(clients) {
+        try { localStorage.setItem(CLIENTS_KEY, JSON.stringify({ saved: new Date().toISOString(), clients: clients })); } catch (err) {}
+      }
+      function sheetUrlWith(action, extra) {
+        var u = new URL(connection.url.trim());
+        u.searchParams.set("action", action);
+        u.searchParams.set("key", connection.key.trim());
+        if (extra) {
+          Object.keys(extra).forEach(function (k) { u.searchParams.set(k, extra[k]); });
+        }
+        return u.toString();
+      }
+      function sheetRequest(action, extra) {
+        var href;
+        try { href = sheetUrlWith(action, extra); } catch (err) { return Promise.reject(new Error("bad-url")); }
+        return fetch(href, { method: "GET", redirect: "follow", cache: "no-store" }).then(function (r) {
+          if (!r.ok) throw new Error("http-" + r.status);
+          return r.json();
+        }).then(function (j) {
+          if (!j || j.ok !== true) throw new Error(j && j.error === "unauthorized" ? "unauthorized" : (j && j.error) || "bad-response");
+          return j;
+        });
+      }
+      function sheetUpsert(client) {
+        return sheetRequest("upsert", { client: JSON.stringify(client) });
+      }
+      function fetchClients() {
+        return sheetRequest("list").then(function (j) {
+          var list = Array.isArray(j.clients) ? j.clients : [];
+          saveCache(list);
+          return list;
+        });
+      }
+      function buildSheetClient(rec, clientId, baseline) {
+        var payload = {};
+        var current = contactSnapshot(contactFromRec(rec));
+        var fields = ["name", "street", "city", "state", "zip", "phone", "email"];
+        payload.updatedBy = "Templates";
+        if (clientId) {
+          payload.id = clientId;
+          var base = contactSnapshot(baseline || {});
+          fields.forEach(function (k) {
+            if (current[k] && current[k] !== base[k]) payload[k] = current[k];
+          });
+        } else {
+          payload.addedBy = "Templates";
+          fields.forEach(function (k) { if (current[k]) payload[k] = current[k]; });
+        }
+        return payload;
+      }
+      function resolveClient(rec) {
+        function pack(id, row) { return { id: id || "", row: row || null }; }
+        if (rec.clientId) {
+          return fetchClients().then(function (list) {
+            var row = null;
+            list.forEach(function (c) { if (c.id === rec.clientId) row = c; });
+            return pack(rec.clientId, row || findCachedRow(rec.clientId));
+          }, function () { return pack(rec.clientId, findCachedRow(rec.clientId)); });
+        }
+        var cached = loadCache();
+        var fromCache = findClientMatch(cached && cached.clients, rec.client, rec.street);
+        return fetchClients().then(function (list) {
+          var fresh = findClientMatch(list, rec.client, rec.street);
+          var row = fresh || fromCache;
+          return pack(row && row.id, row);
+        }, function () { return pack(fromCache && fromCache.id, fromCache); });
+      }
+      function applySheetResult(projectId, rec, result, payload) {
+        var id = (result && result.id) || payload.id || rec.clientId || "";
+        var snap = contactSnapshot(contactFromRec(rec));
+        var fields = { sheetSnapshot: snap };
+        if (id) fields.clientId = id;
+        patchSavedProject(projectId, fields);
+        if (editingId === projectId) sheetBaseline = snap;
+        patchClientCache({
+          id: id,
+          name: rec.client || rec.name || "",
+          street: rec.street || "",
+          city: rec.city || "",
+          state: rec.state || "",
+          zip: rec.zip || "",
+          phone: rec.phone || "",
+          email: rec.clientEmail || rec.email || (payload.email || "")
+        });
+        fetchClients().catch(function () {});
+        lastSyncKey = "savedSheet";
+        setSyncStatus(t("savedSheet"));
+      }
+      function syncProjectToSheet(rec) {
+        if (!sheetConfigured()) { lastSyncKey = ""; setSyncStatus(""); return; }
+        lastSyncKey = "syncPending";
+        setSyncStatus(t("syncPending"));
+        resolveClient(rec).then(function (resolved) {
+          var id = resolved && resolved.id || "";
+          var baseline = (resolved && resolved.row) ? contactSnapshot(resolved.row) : (sheetBaseline || rec.sheetSnapshot || null);
+          var payload = buildSheetClient(rec, id, baseline);
+          return sheetUpsert(payload).then(function (result) {
+            applySheetResult(rec.id, rec, result, payload);
+          }, function () {
+            queueWrite(rec.id, payload);
+            lastSyncKey = "willSync";
+            setSyncStatus(t("willSync"), "warn");
+          });
+        }, function () {
+          queueWrite(rec.id, buildSheetClient(rec, rec.clientId || "", sheetBaseline || rec.sheetSnapshot || null));
+          lastSyncKey = "willSync";
+          setSyncStatus(t("willSync"), "warn");
+        });
+      }
+      var flushing = false;
+      function flushSheetQueue() {
+        if (flushing || !sheetConfigured()) return;
+        var q = loadQueue();
+        if (!q.length) return;
+        flushing = true;
+        var run = function (i) {
+          if (i >= q.length) {
+            flushing = false;
+            if (!loadQueue().length) { lastSyncKey = "savedSheet"; setSyncStatus(t("savedSheet")); }
+            return;
+          }
+          var item = q[i];
+          sheetUpsert(item.client).then(function (result) {
+            var list = loadProjects();
+            var rec = list.filter(function (x) { return x.id === item.projectId; })[0] || {
+              id: item.projectId,
+              client: (item.client && item.client.name) || "",
+              street: (item.client && item.client.street) || "",
+              clientEmail: (item.client && item.client.email) || ""
+            };
+            applySheetResult(item.projectId, rec, result, item.client);
+            storeQueue(loadQueue().filter(function (x) { return x.projectId !== item.projectId; }));
+            run(i + 1);
+          }, function () { flushing = false; lastSyncKey = "willSync"; setSyncStatus(t("willSync"), "warn"); });
+        };
+        run(0);
+      }
+
+      var pickList = [];
+      function whenText(iso) {
+        var d = new Date(iso); if (isNaN(d)) return "";
+        return d.toLocaleString(settings.appLang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      }
+      function closePicker() {
+        var panel = $("pick-panel");
+        if (panel) panel.classList.add("hidden");
+      }
+      function norm(s) { return String(s || "").toLowerCase(); }
+      function newestFirst(list) { return (list || []).slice().reverse(); }
+      function renderPickList() {
+        var q = norm($("pick-search").value).trim();
+        var items = newestFirst(pickList).filter(function (c) {
+          if (!q) return true;
+          return norm(c.name).indexOf(q) >= 0 || norm(c.street).indexOf(q) >= 0 || norm(c.city).indexOf(q) >= 0;
+        });
+        var box = $("pick-list");
+        if (!items.length) { box.innerHTML = '<p class="empty">' + escapeHtml(pickList.length ? t("pickNone") : t("pickEmpty")) + "</p>"; return; }
+        box.innerHTML = items.map(function (c) {
+          var line2 = [c.street, [c.city, c.state, c.zip].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+          return '<button type="button" class="pick-item" data-pick="' + escapeHtml(c.id) + '"><span class="pn">' + escapeHtml(c.name) + '</span><span class="pa">' + escapeHtml(line2) + "</span></button>";
+        }).join("");
+      }
+      function openPicker() {
+        var panel = $("pick-panel"), status = $("pick-status");
+        panel.classList.remove("hidden");
+        $("pick-search").value = "";
+        if (!sheetConfigured()) {
+          $("pick-search").classList.add("hidden");
+          status.className = "hint warn";
+          status.textContent = t("pickNeedSetup");
+          $("pick-list").innerHTML = '<button type="button" class="ghost small" id="pick-settings">' + escapeHtml(t("goSettings")) + "</button>";
+          return;
+        }
+        $("pick-search").classList.remove("hidden");
+        var cache = loadCache();
+        pickList = cache ? cache.clients : [];
+        renderPickList();
+        status.className = "hint";
+        status.textContent = t("pickLoading");
+        fetchClients().then(function (list) {
+          pickList = list;
+          status.className = "hint";
+          status.textContent = t("pickFresh", { n: list.length });
+          renderPickList();
+        }, function () {
+          var c = loadCache();
+          if (c) {
+            pickList = c.clients;
+            renderPickList();
+            status.className = "hint warn";
+            status.textContent = t("pickCached", { n: c.clients.length, when: whenText(c.saved) });
+          } else {
+            status.className = "hint bad";
+            status.textContent = t("pickFailNoCache");
+          }
+        });
+        try { $("pick-search").focus({ preventScroll: true }); } catch (err) {}
+      }
+      $("pick-btn").addEventListener("click", function () {
+        if ($("pick-panel").classList.contains("hidden")) openPicker();
+        else closePicker();
+      });
+      $("pick-close").addEventListener("click", closePicker);
+      $("pick-search").addEventListener("input", renderPickList);
+      $("pick-panel").addEventListener("click", function (e) {
+        if (e.target.closest("#pick-settings")) { closePicker(); showView("settings"); return; }
+        var b = e.target.closest("[data-pick]"); if (!b) return;
+        var c = pickList.filter(function (x) { return x.id === b.dataset.pick; })[0]; if (!c) return;
+        pickedClient = { id: c.id, name: c.name };
+        sheetBaseline = contactSnapshot(c);
+        fillContact(c);
+        closePicker();
+        render();
+        toast(t("picked", { name: c.name }));
+      });
+
+      $("sheet-url").addEventListener("input", function () { connection.url = this.value.trim(); saveConnection(); });
+      $("sheet-key").addEventListener("input", function () { connection.key = this.value.trim(); saveConnection(); });
+      $("sheet-test").addEventListener("click", function () {
+        var st = $("sheet-status");
+        connection.url = $("sheet-url").value.trim();
+        connection.key = $("sheet-key").value.trim();
+        saveConnection();
+        if (!sheetConfigured()) { st.className = "hint warn"; st.textContent = t("testNeed"); return; }
+        st.className = "hint";
+        st.textContent = t("testing");
+        sheetRequest("ping").then(function () {
+          return fetchClients().then(function (list) {
+            st.className = "hint";
+            st.textContent = t("testOk", { n: list.length });
+            flushSheetQueue();
+          }, function () {
+            st.className = "hint";
+            st.textContent = t("testOk", { n: 0 });
+            flushSheetQueue();
+          });
+        }, function (err) {
+          st.className = "hint bad";
+          st.textContent = err && err.message === "unauthorized" ? t("testBadKey") : t("testFail");
+        });
+      });
+
       /* ---------------- boot ---------------- */
       applyTheme();
       resetForm();
       applyLanguage();
       loadSounds();
+      window.addEventListener("online", flushSheetQueue);
+      setTimeout(flushSheetQueue, 1600);
 
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", function () {
           navigator.serviceWorker.register("./sw.js").catch(function () {});
         });
       }
+
+      window.__at = {
+        t: t, settings: settings, connection: connection,
+        SUITE_CONN_KEY: SUITE_CONN_KEY, CLIENTS_KEY: CLIENTS_KEY, QUEUE_KEY: QUEUE_KEY,
+        saveConnection: saveConnection, readSharedConnection: readSharedConnection,
+        writeSharedConnection: writeSharedConnection, cleanSettings: cleanSettings,
+        buildSheetClient: buildSheetClient, contactSnapshot: contactSnapshot,
+        loadQueue: loadQueue, flushSheetQueue: flushSheetQueue,
+        syncProjectToSheet: syncProjectToSheet, loadCache: loadCache,
+        sheetConfigured: sheetConfigured, newestFirst: newestFirst,
+        findClientMatch: findClientMatch, APP_VERSION: APP_VERSION
+      };
     })();
   </script>
 </body>
