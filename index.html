@@ -440,6 +440,33 @@
     #toast.show { opacity: 1; transform: translate(-50%, 0); }
     #toast.warn { border-color: var(--gold); }
 
+    #as-update-bar {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      z-index: 210;
+      width: auto;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1.5px solid var(--accent-2);
+      background: var(--accent);
+      color: #fff;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow: 0 8px 26px rgba(0,0,0,.45);
+    }
+    body.light #as-update-bar {
+      background: #355e3b;
+      color: #fff;
+      border-color: rgba(255,255,255,.35);
+    }
+
     .ghost.small, .primary.small { min-height: 42px; padding: 10px; font-size: 15px; width: 100%; }
     .hint { font-size: 13px; color: var(--muted-text); margin: 6px 2px 0; line-height: 1.4; }
     .hint.warn { color: var(--gold); font-weight: 600; }
@@ -760,7 +787,7 @@
   </script>
   <script>
     (function () {
-      var APP_VERSION = "v7.2";
+      var APP_VERSION = "v7.3";
       var SETTINGS_KEY = "artistry-settings";
       var PROJECTS_KEY = "artistry-projects";
       var MUTE_KEY = "artistry-sound-muted";
@@ -829,7 +856,8 @@
           sheetUrl: "Connection URL", sheetKey: "Private key", sheetKeyPh: "Paste your key", testConn: "Test connection",
           testing: "Testing…", testNeed: "Enter the URL and the key first.", testOk: "Connected. Found {n} clients.",
           testBadKey: "The URL answered but rejected the key. Check the key.", testFail: "Couldn't connect. Check the URL, your internet, and that the script is deployed for Anyone.",
-          version: "Artistry Templates · version {v}"
+          version: "Artistry Templates · version {v}",
+          updateReady: "New version ready, tap to refresh"
         },
         es: {
           home: "Inicio", hub: "Central", client: "Cliente", clientName: "Nombre", clientPh: "ej. Juan Pérez",
@@ -890,7 +918,8 @@
           sheetUrl: "URL de conexión", sheetKey: "Clave privada", sheetKeyPh: "Pegue su clave", testConn: "Probar conexión",
           testing: "Probando…", testNeed: "Primero ingrese la URL y la clave.", testOk: "Conectado. Se encontraron {n} clientes.",
           testBadKey: "La URL respondió, pero rechazó la clave. Revise la clave.", testFail: "No se pudo conectar. Revise la URL, su conexión a internet y que el script esté publicado para Cualquiera.",
-          version: "Artistry Templates · versión {v}"
+          version: "Artistry Templates · versión {v}",
+          updateReady: "Nueva versión lista, toque para actualizar"
         }
       };
 
@@ -1444,6 +1473,11 @@
         if (!copyEmailBtn.classList.contains("copied")) copyEmailBtn.textContent = t("copyEmail");
         if (!saveBtn.classList.contains("copied")) saveBtn.textContent = t("save");
         $("version-label").textContent = t("version", { v: APP_VERSION.replace(/^v/, "") });
+        var updateBar = document.getElementById("as-update-bar");
+        if (updateBar) {
+          updateBar.textContent = t("updateReady");
+          updateBar.setAttribute("aria-label", t("updateReady"));
+        }
         updateMuteUi();
         renderSaveTo();
         renderEditing();
@@ -2131,6 +2165,7 @@
         });
       }
       var flushing = false;
+      var sheetTesting = false;
       function flushSheetQueue() {
         if (flushing || !sheetConfigured()) return;
         var q = loadQueue();
@@ -2247,17 +2282,21 @@
         if (!sheetConfigured()) { st.className = "hint warn"; st.textContent = t("testNeed"); return; }
         st.className = "hint";
         st.textContent = t("testing");
+        sheetTesting = true;
         sheetRequest("ping").then(function () {
           return fetchClients().then(function (list) {
+            sheetTesting = false;
             st.className = "hint";
             st.textContent = t("testOk", { n: list.length });
             flushSheetQueue();
           }, function () {
+            sheetTesting = false;
             st.className = "hint";
             st.textContent = t("testOk", { n: 0 });
             flushSheetQueue();
           });
         }, function (err) {
+          sheetTesting = false;
           st.className = "hint bad";
           st.textContent = err && err.message === "unauthorized" ? t("testBadKey") : t("testFail");
         });
@@ -2271,9 +2310,190 @@
       window.addEventListener("online", flushSheetQueue);
       setTimeout(flushSheetQueue, 1600);
 
-      if ("serviceWorker" in navigator) {
+      var DRAFT_KEY = "at-update-draft";
+
+      function currentFormSnapshot() {
+        return {
+          client: (clientInput && clientInput.value || "").trim(),
+          description: (descInput && descInput.value || "").trim(),
+          comments: (commentsInput && commentsInput.value || "").trim(),
+          street: (streetInput && streetInput.value || "").trim(),
+          city: (cityInput && cityInput.value || "").trim(),
+          state: (stateInput && stateInput.value || "").trim().toUpperCase(),
+          zip: (zipInput && zipInput.value || "").trim(),
+          phone: (phoneInput && phoneInput.value || "").trim(),
+          clientEmail: (clientEmailInput && clientEmailInput.value || "").trim(),
+          area: state.area || "",
+          job: state.job || "",
+          sqft: state.sqft || "",
+          material: state.material || "",
+          quoted: state.quoted || "",
+          permit: state.permit || "",
+          cost: state.cost || "",
+          lang: outLang,
+          emailLang: emailLang,
+          folder: (saveToSel && saveToSel.value) || "",
+          editingId: editingId || "",
+          clientId: (pickedClient && pickedClient.id) || ""
+        };
+      }
+
+      function formIsDirty() {
+        var snap = currentFormSnapshot();
+        if (editingId) {
+          var p = loadProjects().filter(function (x) { return x.id === editingId; })[0];
+          if (!p) return true;
+          var d = p.data || {};
+          if (snap.client !== (p.client || "").trim()) return true;
+          if (snap.description !== (p.description || "").trim()) return true;
+          if (snap.comments !== (d.comments || "").trim()) return true;
+          if (snap.street !== (p.street || "").trim()) return true;
+          if (snap.city !== (p.city || "").trim()) return true;
+          if (snap.state !== (p.state || "").trim().toUpperCase()) return true;
+          if (snap.zip !== (p.zip || "").trim()) return true;
+          if (snap.phone !== (p.phone || "").trim()) return true;
+          if (snap.clientEmail !== (p.clientEmail || p.emailAddress || "").trim()) return true;
+          if (snap.area !== (d.area || "")) return true;
+          if (snap.job !== (d.job || "")) return true;
+          if (snap.sqft !== (d.sqft || "")) return true;
+          if (snap.material !== (d.material || "")) return true;
+          if (snap.quoted !== (d.quoted || "")) return true;
+          if (snap.permit !== (d.permit || "")) return true;
+          if (snap.cost !== (d.cost || "")) return true;
+          if (snap.lang !== (p.lang === "es" ? "es" : "en")) return true;
+          if (snap.emailLang !== ((p.emailLang || p.lang) === "es" ? "es" : "en")) return true;
+          if (snap.folder && p.folder && snap.folder !== p.folder) return true;
+          return false;
+        }
+        if (snap.client || snap.description || snap.comments) return true;
+        if (snap.street || snap.city || snap.state || snap.zip || snap.phone || snap.clientEmail) return true;
+        if (snap.area || snap.job || snap.sqft || snap.material || snap.quoted || snap.cost) return true;
+        var blank = blankState();
+        if (snap.permit !== (blank.permit || "")) return true;
+        if (snap.lang !== settings.tplLang || snap.emailLang !== settings.tplLang) return true;
+        return false;
+      }
+
+      function hasUnsavedWork() {
+        if (flushing || sheetTesting || lastSyncKey === "syncPending") return true;
+        return formIsDirty();
+      }
+
+      function persistDraftForReload() {
+        try {
+          sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
+            snap: currentFormSnapshot(),
+            saveToManual: !!saveToManual,
+            currentView: currentView,
+            started: started
+          }));
+        } catch (err) {}
+      }
+
+      function restoreDraftIfAny() {
+        var raw = null;
+        try {
+          raw = sessionStorage.getItem(DRAFT_KEY);
+          sessionStorage.removeItem(DRAFT_KEY);
+        } catch (err) { return; }
+        if (!raw) return;
+        var d;
+        try { d = JSON.parse(raw); } catch (err) { return; }
+        if (!d || !d.snap) return;
+        var s = d.snap;
+        state.area = s.area || "";
+        state.job = s.job || "";
+        state.sqft = s.sqft || "";
+        state.material = s.material || "";
+        state.quoted = s.quoted || "";
+        state.permit = s.permit || "";
+        state.cost = s.cost || "";
+        outLang = s.lang === "es" ? "es" : "en";
+        emailLang = s.emailLang === "es" ? "es" : "en";
+        editingId = s.editingId || null;
+        pickedClient = s.clientId ? { id: s.clientId, name: s.client || "" } : null;
+        clientInput.value = s.client || "";
+        descInput.value = s.description || "";
+        commentsInput.value = s.comments || "";
+        streetInput.value = s.street || "";
+        cityInput.value = s.city || "";
+        stateInput.value = s.state || "";
+        zipInput.value = s.zip || "";
+        phoneInput.value = s.phone || "";
+        clientEmailInput.value = s.clientEmail || "";
+        sqftInput.value = state.sqft;
+        costInput.value = state.cost;
+        saveToManual = !!d.saveToManual;
+        syncButtons();
+        renderSaveTo();
+        if (s.folder) saveToSel.value = s.folder;
+        renderEditing();
+        render();
+        renderContactWarn();
+        if (d.started && d.currentView) {
+          started = true;
+          showView(d.currentView, false);
+          document.body.classList.add("is-ready");
+          document.body.classList.remove("on-start");
+          appEl.removeAttribute("aria-hidden");
+          startEl.setAttribute("aria-hidden", "true");
+          startEl.classList.add("fade-out");
+          startEl.style.visibility = "hidden";
+        }
+      }
+
+      function showUpdateBar() {
+        if (document.getElementById("as-update-bar")) return;
+        var bar = document.createElement("button");
+        bar.id = "as-update-bar";
+        bar.type = "button";
+        bar.textContent = t("updateReady");
+        bar.setAttribute("aria-label", t("updateReady"));
+        bar.addEventListener("click", function () {
+          persistDraftForReload();
+          window.location.reload();
+        });
+        document.body.appendChild(bar);
+      }
+
+      function applyIncomingVersion() {
+        if (hasUnsavedWork()) {
+          showUpdateBar();
+          return false;
+        }
+        return true;
+      }
+
+      restoreDraftIfAny();
+
+      if ("serviceWorker" in navigator && location.protocol !== "file:") {
+        var hadController = !!navigator.serviceWorker.controller;
+        var reloading = false;
+
+        navigator.serviceWorker.addEventListener("controllerchange", function () {
+          if (reloading) return;
+          if (!hadController) {
+            hadController = true;
+            return;
+          }
+          if (hasUnsavedWork()) {
+            showUpdateBar();
+            return;
+          }
+          reloading = true;
+          window.location.reload();
+        });
+
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js").catch(function () {});
+          navigator.serviceWorker.register("./sw.js").then(function (reg) {
+            function checkForUpdate() {
+              try { reg.update(); } catch (e) {}
+            }
+            checkForUpdate();
+            document.addEventListener("visibilitychange", function () {
+              if (document.visibilityState === "visible") checkForUpdate();
+            });
+          }).catch(function () {});
         });
       }
 
@@ -2286,7 +2506,8 @@
         loadQueue: loadQueue, flushSheetQueue: flushSheetQueue,
         syncProjectToSheet: syncProjectToSheet, loadCache: loadCache,
         sheetConfigured: sheetConfigured, newestFirst: newestFirst,
-        findClientMatch: findClientMatch, APP_VERSION: APP_VERSION
+        findClientMatch: findClientMatch, APP_VERSION: APP_VERSION,
+        hasUnsavedWork: hasUnsavedWork, showUpdateBar: showUpdateBar
       };
     })();
   </script>
