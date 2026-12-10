@@ -627,6 +627,14 @@
       </div>
     </section>
 
+    <section class="s" aria-labelledby="subject-label">
+      <h2 id="subject-label" data-i18n="subjectLine">Subject Line</h2>
+      <div class="out" id="subject" aria-live="polite"></div>
+      <div class="row">
+        <button type="button" class="copy" id="copy-subject-btn" data-sound="none" data-i18n="copySubject">Copy Subject</button>
+      </div>
+    </section>
+
     <section class="s" aria-labelledby="text-label">
       <h2 id="text-label" data-i18n="textToClient">Text to Client</h2>
       <div class="out" id="client-text" aria-live="polite"></div>
@@ -799,7 +807,7 @@
   </script>
   <script>
     (function () {
-      var APP_VERSION = "v7.5";
+      var APP_VERSION = "v7.6";
       var SETTINGS_KEY = "artistry-settings";
       var PROJECTS_KEY = "artistry-projects";
       var MUTE_KEY = "artistry-sound-muted";
@@ -821,7 +829,7 @@
           addlComments: "Additional comments", addlCommentsPh: "Optional sentence added to the statement",
           totalCost: "Total Cost", costPh: "e.g. 14500",
           yourStatement: "Your Statement", copyStatement: "Copy Statement", copied: "Copied!", copyFailed: "Copy failed",
-          clear: "Clear", emailTemplate: "Email Template", copyEmail: "Copy Email", textToClient: "Text to Client", copyTextBtn: "Copy Text",
+          clear: "Clear", emailTemplate: "Email Template", copyEmail: "Copy Email", textToClient: "Text to Client", copyTextBtn: "Copy Text", subjectLine: "Subject Line", copySubject: "Copy Subject",
           saveTo: "Save to", save: "Save", saved: "Saved!",
           templateGenerator: "Template Generator", folders: "Folders", settings: "Settings",
           allFolders: "All folders",
@@ -835,7 +843,7 @@
           savedTo: "Saved to {folder}", updatedIn: "Updated in {folder}",
           needName: "Please enter the name first.",
           statementHint: "Select a job type to generate your statement.",
-          emailHint: "Select a job type to generate the email.",
+          emailHint: "Select a job type to generate the email.", subjectHint: "Select a job type to generate the subject line.",
           appLanguage: "App language", appLanguageD: "Buttons, labels, folders and the start screen.",
           tplLanguage: "Template language", tplLanguageD: "Default language for the statement and email.",
           appearance: "Appearance", dark: "Dark", light: "Light",
@@ -883,7 +891,7 @@
           addlComments: "Comentarios adicionales", addlCommentsPh: "Oración opcional para la descripción",
           totalCost: "Costo total", costPh: "ej. 14500",
           yourStatement: "Su descripción", copyStatement: "Copiar texto", copied: "¡Copiado!", copyFailed: "No se pudo copiar",
-          clear: "Borrar", emailTemplate: "Plantilla de correo", copyEmail: "Copiar correo", textToClient: "Texto para el cliente", copyTextBtn: "Copiar texto al cliente",
+          clear: "Borrar", emailTemplate: "Plantilla de correo", copyEmail: "Copiar correo", textToClient: "Texto para el cliente", copyTextBtn: "Copiar texto al cliente", subjectLine: "Asunto", copySubject: "Copiar asunto",
           saveTo: "Guardar en", save: "Guardar", saved: "¡Guardado!",
           templateGenerator: "Generador de plantillas", folders: "Archivos", settings: "Configuración",
           allFolders: "Todos los archivos",
@@ -897,7 +905,7 @@
           savedTo: "Guardado en {folder}", updatedIn: "Actualizado en {folder}",
           needName: "Primero escriba el nombre.",
           statementHint: "Seleccione un tipo de trabajo para generar su descripción.",
-          emailHint: "Seleccione un tipo de trabajo para generar el correo.",
+          emailHint: "Seleccione un tipo de trabajo para generar el correo.", subjectHint: "Seleccione un tipo de trabajo para generar el asunto.",
           appLanguage: "Idioma de la app", appLanguageD: "Botones, etiquetas, archivos y la pantalla de inicio.",
           tplLanguage: "Idioma de las plantillas", tplLanguageD: "Idioma predeterminado de la descripción y el correo.",
           appearance: "Apariencia", dark: "Oscuro", light: "Claro",
@@ -1021,8 +1029,8 @@
       var lastSyncKey = "";
 
       var $ = function (id) { return document.getElementById(id); };
-      var statementEl = $("statement"), emailEl = $("email"), clientTextEl = $("client-text");
-      var copyBtn = $("copy-btn"), copyEmailBtn = $("copy-email-btn"), copyTextBtn = $("copy-text-btn"), clearBtn = $("clear-btn");
+      var statementEl = $("statement"), emailEl = $("email"), subjectEl = $("subject"), clientTextEl = $("client-text");
+      var copyBtn = $("copy-btn"), copyEmailBtn = $("copy-email-btn"), copySubjectBtn = $("copy-subject-btn"), copyTextBtn = $("copy-text-btn"), clearBtn = $("clear-btn");
       var saveBtn = $("save-btn"), saveToSel = $("save-to");
       var sqftInput = $("sqft"), costInput = $("cost"), clientInput = $("client"), descInput = $("desc"), commentsInput = $("comments");
       var streetInput = $("street"), cityInput = $("city"), stateInput = $("state");
@@ -1389,6 +1397,38 @@
           "\n\nAll the best,\nVictor Fernandez\nArtistry Pavers";
       }
 
+      // Title Case for subject lines: significant words capitalized, small words (and, de, y, a) lowercase.
+      var TITLE_SMALL = { and: 1, de: 1, y: 1, a: 1 };
+      function titleCasePhrase(s) {
+        var seen = 0;
+        return String(s || "").split(/(\s+)/).map(function (w) {
+          if (!w || /^\s+$/.test(w)) return w;
+          seen += 1;
+          var lower = w.toLowerCase();
+          if (seen > 1 && TITLE_SMALL[lower]) return lower;
+          return lower.charAt(0).toUpperCase() + lower.slice(1);
+        }).join("");
+      }
+
+      function cleanClientName(s) {
+        return String(s || "").trim().replace(/\s+/g, " ");
+      }
+
+      // Email subject line. Follows the email's EN|ES switch.
+      function buildSubject(lang) {
+        if (!state.job) return { text: UI[settings.appLang].subjectHint, hint: true };
+        var name = cleanClientName(clientInput.value);
+        var dash = " \u2013 ";
+        if (lang === "es") {
+          var esJob = titleCasePhrase(bareJobNoun(ES.jobNoun[state.job]));
+          var esArea = titleCasePhrase(ES.areaBare[state.area] || "[área]");
+          return { text: "Propuesta: Proyecto de " + esJob + " de " + esArea + dash + (name || "[nombre del cliente]") + " | Artistry Pavers", hint: false };
+        }
+        var enArea = titleCasePhrase(state.area || "[area]");
+        var enJob = titleCasePhrase(EN_JOB_NOUN[state.job]);
+        return { text: "Proposal: " + enArea + " " + enJob + " Project" + dash + (name || "[client name]") + " | Artistry Pavers", hint: false };
+      }
+
       function buildEmail(lang) {
         if (!state.job) return { text: UI[settings.appLang].emailHint, hint: true };
         var name = clientInput.value.trim();
@@ -1454,6 +1494,10 @@
         emailEl.innerHTML = em.hint ? '<span class="hint">' + escapeHtml(em.text) + "</span>" : highlightPlaceholders(em.text);
         emailEl.dataset.copyText = em.hint ? "" : em.text;
 
+        var sb = buildSubject(emailLang);
+        subjectEl.innerHTML = sb.hint ? '<span class="hint">' + escapeHtml(sb.text) + "</span>" : highlightPlaceholders(sb.text);
+        subjectEl.dataset.copyText = sb.hint ? "" : sb.text;
+
         var ct = buildClientText(textLang);
         clientTextEl.textContent = ct;
         clientTextEl.dataset.copyText = ct;
@@ -1511,6 +1555,7 @@
         $("text-lang").setAttribute("aria-label", t("textLangAria"));
         if (!copyBtn.classList.contains("copied")) copyBtn.textContent = t("copyStatement");
         if (!copyEmailBtn.classList.contains("copied")) copyEmailBtn.textContent = t("copyEmail");
+        if (!copySubjectBtn.classList.contains("copied")) copySubjectBtn.textContent = t("copySubject");
         if (!copyTextBtn.classList.contains("copied")) copyTextBtn.textContent = t("copyTextBtn");
         if (!saveBtn.classList.contains("copied")) saveBtn.textContent = t("save");
         $("version-label").textContent = t("version", { v: APP_VERSION.replace(/^v/, "") });
@@ -1657,6 +1702,15 @@
                             function () { flash(copyEmailBtn, "copyEmail", t("copied"), false); });
       });
 
+      copySubjectBtn.addEventListener("click", function () {
+        if (!requireName()) return;
+        playSound("coin");
+        var text = subjectEl.dataset.copyText || "";
+        if (!text) { flash(copySubjectBtn, "copySubject", t("copied"), false); return; }
+        copyText(text).then(function () { flash(copySubjectBtn, "copySubject", t("copied"), true); },
+                            function () { flash(copySubjectBtn, "copySubject", t("copied"), false); });
+      });
+
       copyTextBtn.addEventListener("click", function () {
         playSound("coin");
         var text = clientTextEl.dataset.copyText || "";
@@ -1680,12 +1734,13 @@
         closePicker();
         renderContactWarn();
         clientInput.classList.remove("need");
-        [copyBtn, copyEmailBtn, copyTextBtn, saveBtn].forEach(function (b) {
+        [copyBtn, copyEmailBtn, copySubjectBtn, copyTextBtn, saveBtn].forEach(function (b) {
           if (flashTimers[b.id]) clearTimeout(flashTimers[b.id]);
           b.classList.remove("copied");
         });
         copyBtn.textContent = t("copyStatement");
         copyEmailBtn.textContent = t("copyEmail");
+        copySubjectBtn.textContent = t("copySubject");
         copyTextBtn.textContent = t("copyTextBtn");
         saveBtn.textContent = t("save");
         syncButtons();
