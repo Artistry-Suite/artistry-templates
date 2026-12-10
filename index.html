@@ -627,6 +627,18 @@
       </div>
     </section>
 
+    <section class="s" aria-labelledby="text-label">
+      <h2 id="text-label" data-i18n="textToClient">Text to Client</h2>
+      <div class="out" id="client-text" aria-live="polite"></div>
+      <div class="row">
+        <button type="button" class="copy" id="copy-text-btn" data-sound="none" data-i18n="copyTextBtn">Copy Text</button>
+        <div class="lang-toggle" role="group" aria-label="Text language" id="text-lang">
+          <button type="button" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang="es" aria-pressed="false">ES</button>
+        </div>
+      </div>
+    </section>
+
     <section class="s">
       <label class="lbl" for="save-to" data-i18n="saveTo">Save to</label>
       <select class="field" id="save-to"></select>
@@ -787,7 +799,7 @@
   </script>
   <script>
     (function () {
-      var APP_VERSION = "v7.4";
+      var APP_VERSION = "v7.5";
       var SETTINGS_KEY = "artistry-settings";
       var PROJECTS_KEY = "artistry-projects";
       var MUTE_KEY = "artistry-sound-muted";
@@ -809,7 +821,7 @@
           addlComments: "Additional comments", addlCommentsPh: "Optional sentence added to the statement",
           totalCost: "Total Cost", costPh: "e.g. 14500",
           yourStatement: "Your Statement", copyStatement: "Copy Statement", copied: "Copied!", copyFailed: "Copy failed",
-          clear: "Clear", emailTemplate: "Email Template", copyEmail: "Copy Email",
+          clear: "Clear", emailTemplate: "Email Template", copyEmail: "Copy Email", textToClient: "Text to Client", copyTextBtn: "Copy Text",
           saveTo: "Save to", save: "Save", saved: "Saved!",
           templateGenerator: "Template Generator", folders: "Folders", settings: "Settings",
           allFolders: "All folders",
@@ -833,7 +845,7 @@
           backupCount: "{n} saved project(s). Save the backup file somewhere safe, like Google Drive or your email.",
           backupDone: "Backup file created", backupNone: "There are no saved projects to back up yet.",
           restoreDone: "Restored {n} project(s)", restoreBad: "That file isn't an Artistry Templates backup.",
-          muteAria: "Mute sounds", unmuteAria: "Unmute sounds", outLangAria: "Statement language", emailLangAria: "Email language",
+          muteAria: "Mute sounds", unmuteAria: "Unmute sounds", outLangAria: "Statement language", emailLangAria: "Email language", textLangAria: "Text language",
           street: "Street", streetPh: "e.g. 123 Green Ave",
           city: "City", cityPh: "e.g. Palm Beach Gardens",
           state: "State", statePh: "FL",
@@ -871,7 +883,7 @@
           addlComments: "Comentarios adicionales", addlCommentsPh: "Oración opcional para la descripción",
           totalCost: "Costo total", costPh: "ej. 14500",
           yourStatement: "Su descripción", copyStatement: "Copiar texto", copied: "¡Copiado!", copyFailed: "No se pudo copiar",
-          clear: "Borrar", emailTemplate: "Plantilla de correo", copyEmail: "Copiar correo",
+          clear: "Borrar", emailTemplate: "Plantilla de correo", copyEmail: "Copiar correo", textToClient: "Texto para el cliente", copyTextBtn: "Copiar texto al cliente",
           saveTo: "Guardar en", save: "Guardar", saved: "¡Guardado!",
           templateGenerator: "Generador de plantillas", folders: "Archivos", settings: "Configuración",
           allFolders: "Todos los archivos",
@@ -895,7 +907,7 @@
           backupCount: "{n} proyecto(s) guardado(s). Guarde el archivo de respaldo en un lugar seguro, como Google Drive o su correo.",
           backupDone: "Archivo de respaldo creado", backupNone: "Todavía no hay proyectos guardados para respaldar.",
           restoreDone: "Se restauraron {n} proyecto(s)", restoreBad: "Ese archivo no es un respaldo de Artistry Templates.",
-          muteAria: "Silenciar sonidos", unmuteAria: "Activar sonidos", outLangAria: "Idioma de la descripción", emailLangAria: "Idioma del correo",
+          muteAria: "Silenciar sonidos", unmuteAria: "Activar sonidos", outLangAria: "Idioma de la descripción", emailLangAria: "Idioma del correo", textLangAria: "Idioma del texto",
           street: "Calle", streetPh: "ej. 123 Green Ave",
           city: "Ciudad", cityPh: "ej. Palm Beach Gardens",
           state: "Estado", statePh: "FL",
@@ -1001,6 +1013,7 @@
       var state = blankState();
       var outLang = settings.tplLang;
       var emailLang = settings.tplLang;
+      var textLang = settings.tplLang;
       var editingId = null;
       var saveToManual = false;
       var pickedClient = null;
@@ -1008,8 +1021,8 @@
       var lastSyncKey = "";
 
       var $ = function (id) { return document.getElementById(id); };
-      var statementEl = $("statement"), emailEl = $("email");
-      var copyBtn = $("copy-btn"), copyEmailBtn = $("copy-email-btn"), clearBtn = $("clear-btn");
+      var statementEl = $("statement"), emailEl = $("email"), clientTextEl = $("client-text");
+      var copyBtn = $("copy-btn"), copyEmailBtn = $("copy-email-btn"), copyTextBtn = $("copy-text-btn"), clearBtn = $("clear-btn");
       var saveBtn = $("save-btn"), saveToSel = $("save-to");
       var sqftInput = $("sqft"), costInput = $("cost"), clientInput = $("client"), descInput = $("desc"), commentsInput = $("comments");
       var streetInput = $("street"), cityInput = $("city"), stateInput = $("state");
@@ -1353,6 +1366,29 @@
         return { text: paragraph + "\n\n" + costLine, body: paragraph, costLine: costLine, hint: false };
       }
 
+      // "la instalación" -> "instalación", "el lavado a presión y sellado" -> "lavado a presión y sellado"
+      function bareJobNoun(noun) {
+        return String(noun || "").replace(/^(la|el|los|las)\s+/i, "");
+      }
+
+      function firstNameOf(full) {
+        var parts = String(full || "").trim().split(/\s+/).filter(Boolean);
+        return parts.length ? parts[0] : "";
+      }
+
+      // Text message to the client (third copyable area).
+      function buildClientText(lang) {
+        var first = firstNameOf(clientInput.value);
+        if (lang === "es") {
+          return (first ? "Hola " + first + "," : "Hola,") +
+            "\n\nLe acabo de enviar la propuesta. Muchas gracias, y quedo atento a su respuesta." +
+            "\n\nSaludos cordiales,\nVictor Fernandez\nArtistry Pavers";
+        }
+        return (first ? "Hi " + first + "," : "Hi,") +
+          "\n\nI just sent you the proposal, thank you so much, and I look forward to hearing from you." +
+          "\n\nAll the best,\nVictor Fernandez\nArtistry Pavers";
+      }
+
       function buildEmail(lang) {
         if (!state.job) return { text: UI[settings.appLang].emailHint, hint: true };
         var name = clientInput.value.trim();
@@ -1360,7 +1396,7 @@
         var p = [];
         if (lang === "es") {
           p.push("Hola " + (name || "[nombre del cliente]") + ":");
-          p.push("Gracias por darnos la oportunidad de cotizar " + ES.jobNoun[state.job] + " de su " + (ES.areaBare[state.area] || "[área]") + ". Esperamos tener la posibilidad de trabajar con usted, ganarnos su confianza y completar su proyecto.");
+          p.push("Gracias por darnos la oportunidad de cotizar el proyecto de " + bareJobNoun(ES.jobNoun[state.job]) + " de su " + (ES.areaBare[state.area] || "[área]") + ". Esperamos tener la posibilidad de trabajar con usted, ganarnos su confianza y completar su proyecto.");
           p.push("Le adjunto la cotización de su proyecto, detallada en la propuesta. Con gusto puedo hablar con usted por teléfono para responder cualquier pregunta que tenga, hacer ajustes o cambios a la propuesta y conversar sobre los tiempos del trabajo.");
           p.push("Como miembro con calificación A+ del Better Business Bureau y como empresa con licencia completa, asegurada y con una excelente reputación, nos encantaría ganarnos su confianza. No dude en comunicarse con nosotros con cualquier pregunta que tenga mientras elige un contratista y toma su decisión.");
           p.push("Con gusto también le podemos dar referencias de clientes con quienes puede hablar directamente, y en nuestras redes sociales hay miles de fotos de nuestros proyectos y de la calidad de nuestro trabajo.");
@@ -1371,7 +1407,7 @@
           p.push("Victor y Jonatan");
         } else {
           p.push("Hello " + (name || "[client name]") + ",");
-          p.push("Thank you for giving us the opportunity to preview your " + (state.area || "[area]") + " " + EN_JOB_NOUN[state.job] + ". We look forward to the possibility of working with you, earning your business and completing your project.");
+          p.push("Thank you for giving us the opportunity to preview your " + (state.area || "[area]") + " " + EN_JOB_NOUN[state.job] + " project. We look forward to the possibility of working with you, earning your business and completing your project.");
           p.push("I have attached a quote for your project, outlined in detail on the proposal. I would be happy to jump on a phone call with you and answer any questions you may have, make adaptations or tweaks to the proposal, as well as discuss timelines regarding the projected work.");
           p.push("As an A+ member of the Better Business Bureau and fully licensed and insured business with a great reputation, we would like to earn your business. Please reach out to us with any questions you may have as you go through the process of choosing a contractor and making your decision.");
           p.push("We are happy to also provide you with client references you can speak to directly, and our social media has thousands of photos capturing our projects and our quality of work.");
@@ -1418,8 +1454,13 @@
         emailEl.innerHTML = em.hint ? '<span class="hint">' + escapeHtml(em.text) + "</span>" : highlightPlaceholders(em.text);
         emailEl.dataset.copyText = em.hint ? "" : em.text;
 
+        var ct = buildClientText(textLang);
+        clientTextEl.textContent = ct;
+        clientTextEl.dataset.copyText = ct;
+
         syncLangToggle("out-lang", outLang);
         syncLangToggle("email-lang", emailLang);
+        syncLangToggle("text-lang", textLang);
         if (!saveToManual) renderSaveTo();
       }
 
@@ -1467,8 +1508,10 @@
         for (i = 0; i < nodes.length; i++) nodes[i].setAttribute("aria-label", t(nodes[i].getAttribute("data-i18n-aria")));
         $("out-lang").setAttribute("aria-label", t("outLangAria"));
         $("email-lang").setAttribute("aria-label", t("emailLangAria"));
+        $("text-lang").setAttribute("aria-label", t("textLangAria"));
         if (!copyBtn.classList.contains("copied")) copyBtn.textContent = t("copyStatement");
         if (!copyEmailBtn.classList.contains("copied")) copyEmailBtn.textContent = t("copyEmail");
+        if (!copyTextBtn.classList.contains("copied")) copyTextBtn.textContent = t("copyTextBtn");
         if (!saveBtn.classList.contains("copied")) saveBtn.textContent = t("save");
         $("version-label").textContent = t("version", { v: APP_VERSION.replace(/^v/, "") });
         var updateBar = document.getElementById("as-update-bar");
@@ -1512,6 +1555,12 @@
         var b = e.target.closest("button[data-lang]");
         if (!b) return;
         emailLang = b.getAttribute("data-lang");
+        render();
+      });
+      $("text-lang").addEventListener("click", function (e) {
+        var b = e.target.closest("button[data-lang]");
+        if (!b) return;
+        textLang = b.getAttribute("data-lang");
         render();
       });
 
@@ -1608,10 +1657,19 @@
                             function () { flash(copyEmailBtn, "copyEmail", t("copied"), false); });
       });
 
+      copyTextBtn.addEventListener("click", function () {
+        playSound("coin");
+        var text = clientTextEl.dataset.copyText || "";
+        if (!text) { flash(copyTextBtn, "copyTextBtn", t("copied"), false); return; }
+        copyText(text).then(function () { flash(copyTextBtn, "copyTextBtn", t("copied"), true); },
+                            function () { flash(copyTextBtn, "copyTextBtn", t("copied"), false); });
+      });
+
       function resetForm() {
         state = blankState();
         outLang = settings.tplLang;
         emailLang = settings.tplLang;
+        textLang = settings.tplLang;
         editingId = null;
         saveToManual = false;
         sqftInput.value = ""; costInput.value = ""; clientInput.value = ""; descInput.value = ""; commentsInput.value = "";
@@ -1622,12 +1680,13 @@
         closePicker();
         renderContactWarn();
         clientInput.classList.remove("need");
-        [copyBtn, copyEmailBtn, saveBtn].forEach(function (b) {
+        [copyBtn, copyEmailBtn, copyTextBtn, saveBtn].forEach(function (b) {
           if (flashTimers[b.id]) clearTimeout(flashTimers[b.id]);
           b.classList.remove("copied");
         });
         copyBtn.textContent = t("copyStatement");
         copyEmailBtn.textContent = t("copyEmail");
+        copyTextBtn.textContent = t("copyTextBtn");
         saveBtn.textContent = t("save");
         syncButtons();
         renderSaveTo();
@@ -1662,6 +1721,7 @@
           },
           lang: outLang,
           emailLang: emailLang,
+          textLang: textLang,
           statement: st.hint ? "" : st.text,
           email: em.hint ? "" : em.text,
           created: now,
@@ -1700,6 +1760,7 @@
         };
         outLang = p.lang === "es" ? "es" : "en";
         emailLang = (p.emailLang || p.lang) === "es" ? "es" : "en";
+        textLang = (p.textLang || settings.tplLang) === "es" ? "es" : "en";
         editingId = p.id;
         clientInput.value = p.client || "";
         descInput.value = p.description || "";
@@ -1826,7 +1887,7 @@
         settings[key] = val;
         saveSettings();
         if (key === "appLang") applyLanguage();
-        else if (key === "tplLang") { outLang = val; emailLang = val; render(); }
+        else if (key === "tplLang") { outLang = val; emailLang = val; textLang = val; render(); }
         else if (key === "theme") applyTheme();
         else if (key === "defaultPermit" && !editingId && !state.job) { state.permit = val; syncButtons(); render(); }
         renderSettings();
@@ -2330,6 +2391,7 @@
           cost: state.cost || "",
           lang: outLang,
           emailLang: emailLang,
+          textLang: textLang,
           folder: (saveToSel && saveToSel.value) || "",
           editingId: editingId || "",
           clientId: (pickedClient && pickedClient.id) || ""
@@ -2360,6 +2422,7 @@
           if (snap.cost !== (d.cost || "")) return true;
           if (snap.lang !== (p.lang === "es" ? "es" : "en")) return true;
           if (snap.emailLang !== ((p.emailLang || p.lang) === "es" ? "es" : "en")) return true;
+          if (snap.textLang !== ((p.textLang || settings.tplLang) === "es" ? "es" : "en")) return true;
           if (snap.folder && p.folder && snap.folder !== p.folder) return true;
           return false;
         }
@@ -2369,6 +2432,7 @@
         var blank = blankState();
         if (snap.permit !== (blank.permit || "")) return true;
         if (snap.lang !== settings.tplLang || snap.emailLang !== settings.tplLang) return true;
+        if (snap.textLang !== settings.tplLang) return true;
         return false;
       }
 
@@ -2408,6 +2472,7 @@
         state.cost = s.cost || "";
         outLang = s.lang === "es" ? "es" : "en";
         emailLang = s.emailLang === "es" ? "es" : "en";
+        textLang = (s.textLang || settings.tplLang) === "es" ? "es" : "en";
         editingId = s.editingId || null;
         pickedClient = s.clientId ? { id: s.clientId, name: s.client || "" } : null;
         clientInput.value = s.client || "";
@@ -2505,7 +2570,8 @@
         syncProjectToSheet: syncProjectToSheet, loadCache: loadCache,
         sheetConfigured: sheetConfigured, newestFirst: newestFirst,
         findClientMatch: findClientMatch, APP_VERSION: APP_VERSION,
-        hasUnsavedWork: hasUnsavedWork, showUpdateBar: showUpdateBar
+        hasUnsavedWork: hasUnsavedWork, showUpdateBar: showUpdateBar,
+        buildEmail: buildEmail, buildClientText: buildClientText, buildStatement: buildStatement
       };
     })();
   </script>
