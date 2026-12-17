@@ -474,6 +474,48 @@
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     @media (max-width: 360px) { .grid2 { grid-template-columns: 1fr; } }
     .pick { margin: 0 0 4px; }
+    /* Client email copy card (same style as Estimates) */
+    .email-copy {
+      display: flex; align-items: center; gap: 10px;
+      margin: 12px; padding: 10px 10px 10px 14px;
+      border: 1px solid var(--card-border); border-radius: 12px; background: var(--btn-bg);
+    }
+    .email-copy-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .email-copy-lbl { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--label); }
+    .email-copy-val { font-size: 16px; color: var(--field-text); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+    .email-copy-btn {
+      flex: 0 0 auto; min-width: 92px; min-height: 44px; padding: 8px 16px;
+      border-radius: 10px; border: 1.5px solid var(--accent-2); background: var(--accent);
+      color: #fff; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+      touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    }
+    .email-copy-btn.copied { background: var(--accent-2); }
+    .email-copy-btn:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+
+    /* Close Project (same style as Estimates) */
+    .close-project {
+      display: block; width: calc(100% - 24px); margin: 14px 12px 0;
+      padding: 14px; min-height: 52px;
+      border-radius: 12px; border: 1.5px solid var(--btn-border); background: var(--btn-bg);
+      color: var(--btn-text); font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
+      touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    }
+    .close-project:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+
+    /* Client picker guard (same style as Estimates) */
+    .modal {
+      position: fixed; inset: 0; z-index: 320; display: flex; align-items: center; justify-content: center;
+      padding: 24px; background: rgba(0,0,0,.6);
+    }
+    .modal.hidden { display: none; }
+    .modal-card {
+      width: 100%; max-width: 380px; padding: 20px 18px 16px;
+      border-radius: 16px; border: 1px solid var(--card-border); background: var(--card); color: var(--text);
+      box-shadow: 0 12px 40px rgba(0,0,0,.45);
+    }
+    .modal-msg { margin: 0 0 8px; font-size: 17px; font-weight: 700; line-height: 1.35; text-align: center; }
+    .modal-discard { color: var(--danger); border-color: var(--danger); }
+
     .pick-panel { border: 1px solid var(--accent-2); border-radius: 12px; padding: 10px; margin: 0 0 12px; }
     .pick-list { max-height: 260px; overflow-y: auto; margin: 6px 0; display: flex; flex-direction: column; gap: 6px; }
     .pick-item { display: flex; flex-direction: column; align-items: flex-start; text-align: left; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--btn-border); background: var(--btn-bg); color: var(--text); cursor: pointer; font-family: inherit; }
@@ -635,6 +677,15 @@
       </div>
     </section>
 
+    <!-- Client email with a Copy button. Hidden while the client's Email field is empty. -->
+    <div class="email-copy hidden" id="email-copy-card">
+      <div class="email-copy-text">
+        <span class="email-copy-lbl" data-i18n="clientEmailCard">Client Email</span>
+        <span class="email-copy-val" id="email-copy-value"></span>
+      </div>
+      <button type="button" class="email-copy-btn" id="email-copy-btn" data-sound="none" data-i18n="copy">Copy</button>
+    </div>
+
     <section class="s" aria-labelledby="text-label">
       <h2 id="text-label" data-i18n="textToClient">Text to Client</h2>
       <div class="out" id="client-text" aria-live="polite"></div>
@@ -653,6 +704,9 @@
       <button type="button" class="primary" id="save-btn" data-sound="none" data-i18n="save">Save</button>
       <p class="hint" id="sheet-sync"></p>
     </section>
+
+    <!-- Close Project: clears the form, unlinks the open saved project, returns to the start screen. -->
+    <button type="button" class="close-project" id="close-project-btn" data-i18n="closeProject">Close Project</button>
   </div>
 
   <!-- ===================== FOLDERS ===================== -->
@@ -802,12 +856,30 @@
   </div>
 
   <div id="toast" role="status" aria-live="polite"></div>
+  <!-- Close Project asks first when there are unsaved changes. -->
+  <div id="close-guard" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="close-guard-msg">
+    <div class="modal-card">
+      <p class="modal-msg" id="close-guard-msg" data-i18n="confirmClose">You have unsaved changes. Close without saving?</p>
+      <button type="button" class="ghost modal-discard" id="close-guard-ok" data-i18n="closeNoSave">Close Without Saving</button>
+      <button type="button" class="ghost" id="close-guard-cancel" data-i18n="pickGuardCancel">Cancel</button>
+    </div>
+  </div>
+
+  <div id="pick-guard" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pick-guard-msg">
+    <div class="modal-card">
+      <p class="modal-msg" id="pick-guard-msg" data-i18n="pickGuardMsg">Save current project first before opening a new one?</p>
+      <button type="button" class="primary" id="pick-guard-save" data-i18n="pickGuardSave">Save &amp; Continue</button>
+      <button type="button" class="ghost modal-discard" id="pick-guard-discard" data-i18n="pickGuardDiscard">Don't Save</button>
+      <button type="button" class="ghost" id="pick-guard-cancel" data-i18n="pickGuardCancel">Cancel</button>
+    </div>
+  </div>
+
   <script>
     document.getElementById("start-logo").src = document.getElementById("brand-logo").src;
   </script>
   <script>
     (function () {
-      var APP_VERSION = "v1.14";
+      var APP_VERSION = "v1.15";
       var SETTINGS_KEY = "artistry-settings";
       var PROJECTS_KEY = "artistry-projects";
       var MUTE_KEY = "artistry-sound-muted";
@@ -829,7 +901,7 @@
           addlComments: "Additional comments", addlCommentsPh: "Optional sentence added to the statement",
           totalCost: "Total Cost", costPh: "e.g. 14500",
           yourStatement: "Your Statement", copyStatement: "Copy Statement", copied: "Copied!", copyFailed: "Copy failed",
-          clear: "Clear", emailTemplate: "Email Template", copyEmail: "Copy Email", textToClient: "Text to Client", copyTextBtn: "Copy Text", subjectLine: "Subject Line", copySubject: "Copy Subject",
+          clear: "Clear", closeProject: "Close Project", confirmClose: "You have unsaved changes. Close without saving?", closeNoSave: "Close Without Saving", clientEmailCard: "Client Email", copy: "Copy", emailTemplate: "Email Template", copyEmail: "Copy Email", textToClient: "Text to Client", copyTextBtn: "Copy Text", subjectLine: "Subject Line", copySubject: "Copy Subject",
           saveTo: "Save to", save: "Save", saved: "Saved!",
           templateGenerator: "Template Generator", folders: "Folders", settings: "Settings",
           allFolders: "All folders",
@@ -837,7 +909,7 @@
           projCount1: "1 project", projCountN: "{n} projects", projCount0: "No projects",
           emptyFolder: "No saved projects in this folder yet.",
           noDesc: "No description", deleteAria: "Delete project",
-          confirmDelete: "Delete the saved project for {name}? This can't be undone.",
+          confirmDelete: "Delete the saved project for {name}? This can't be undone.", pickGuardMsg: "Save current project first before opening a new one?", pickGuardSave: "Save & Continue", pickGuardDiscard: "Don't Save", pickGuardCancel: "Cancel",
           deleted: "Project deleted",
           editing: "Editing saved project: {name} ({folder}). Save updates it.",
           savedTo: "Saved to {folder}", updatedIn: "Updated in {folder}",
@@ -891,7 +963,7 @@
           addlComments: "Comentarios adicionales", addlCommentsPh: "Oración opcional para la descripción",
           totalCost: "Costo total", costPh: "ej. 14500",
           yourStatement: "Su descripción", copyStatement: "Copiar texto", copied: "¡Copiado!", copyFailed: "No se pudo copiar",
-          clear: "Borrar", emailTemplate: "Plantilla de correo", copyEmail: "Copiar correo", textToClient: "Texto para el cliente", copyTextBtn: "Copiar texto al cliente", subjectLine: "Asunto", copySubject: "Copiar asunto",
+          clear: "Borrar", closeProject: "Cerrar Proyecto", confirmClose: "Tiene cambios sin guardar. ¿Cerrar sin guardar?", closeNoSave: "Cerrar Sin Guardar", clientEmailCard: "Correo del Cliente", copy: "Copiar", emailTemplate: "Plantilla de correo", copyEmail: "Copiar correo", textToClient: "Texto para el cliente", copyTextBtn: "Copiar texto al cliente", subjectLine: "Asunto", copySubject: "Copiar asunto",
           saveTo: "Guardar en", save: "Guardar", saved: "¡Guardado!",
           templateGenerator: "Generador de plantillas", folders: "Archivos", settings: "Configuración",
           allFolders: "Todos los archivos",
@@ -899,7 +971,7 @@
           projCount1: "1 proyecto", projCountN: "{n} proyectos", projCount0: "Sin proyectos",
           emptyFolder: "Todavía no hay proyectos guardados aquí.",
           noDesc: "Sin descripción", deleteAria: "Eliminar proyecto",
-          confirmDelete: "¿Eliminar el proyecto guardado de {name}? No se puede deshacer.",
+          confirmDelete: "¿Eliminar el proyecto guardado de {name}? No se puede deshacer.", pickGuardMsg: "¿Guardar el proyecto actual antes de abrir uno nuevo?", pickGuardSave: "Guardar y Continuar", pickGuardDiscard: "No Guardar", pickGuardCancel: "Cancelar",
           deleted: "Proyecto eliminado",
           editing: "Editando proyecto guardado: {name} ({folder}). Guardar lo actualiza.",
           savedTo: "Guardado en {folder}", updatedIn: "Actualizado en {folder}",
@@ -1505,6 +1577,7 @@
         syncLangToggle("out-lang", outLang);
         syncLangToggle("email-lang", emailLang);
         syncLangToggle("text-lang", textLang);
+        renderEmailCard();
         if (!saveToManual) renderSaveTo();
       }
 
@@ -1557,6 +1630,7 @@
         if (!copyEmailBtn.classList.contains("copied")) copyEmailBtn.textContent = t("copyEmail");
         if (!copySubjectBtn.classList.contains("copied")) copySubjectBtn.textContent = t("copySubject");
         if (!copyTextBtn.classList.contains("copied")) copyTextBtn.textContent = t("copyTextBtn");
+        if (emailCopyBtn && !emailCopyBtn.classList.contains("copied")) emailCopyBtn.textContent = t("copy");
         if (!saveBtn.classList.contains("copied")) saveBtn.textContent = t("save");
         $("version-label").textContent = t("version", { v: APP_VERSION.replace(/^v/, "") });
         var updateBar = document.getElementById("as-update-bar");
@@ -1750,8 +1824,58 @@
       }
       clearBtn.addEventListener("click", resetForm);
 
-      saveBtn.addEventListener("click", function () {
-        if (!requireName()) return;
+      /* ---------------- Close Project (same behavior as Estimates) ----------------
+         Clears the form, unlinks the open saved project (a later Save creates a new record),
+         clears the session draft and returns to the start screen. Asks first only when there are unsaved changes. */
+      function closeProjectAndGoHome() {
+        resetForm();
+        try { sessionStorage.removeItem(DRAFT_KEY); } catch (err) {}
+        goHome(false);
+        window.scrollTo(0, 0);
+      }
+      var closeGuard = $("close-guard");
+      function hideCloseGuard() { closeGuard.classList.add("hidden"); }
+      $("close-guard-ok").addEventListener("click", function () { hideCloseGuard(); closeProjectAndGoHome(); });
+      $("close-guard-cancel").addEventListener("click", function () { hideCloseGuard(); });
+      closeGuard.addEventListener("click", function (e) { if (e.target === closeGuard) hideCloseGuard(); });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !closeGuard.classList.contains("hidden")) hideCloseGuard();
+      });
+      $("close-project-btn").addEventListener("click", function () {
+        if (formIsDirty()) {
+          closeGuard.classList.remove("hidden");
+          var c = $("close-guard-cancel");
+          if (c) { try { c.focus({ preventScroll: true }); } catch (err) {} }
+          return;
+        }
+        closeProjectAndGoHome();
+      });
+
+      /* ---------------- client email copy card ---------------- */
+      var emailCard = $("email-copy-card"), emailVal = $("email-copy-value"), emailCopyBtn = $("email-copy-btn");
+      function renderEmailCard() {
+        if (!emailCard || !emailVal) return;
+        var v = (clientEmailInput.value || "").trim();
+        emailCard.classList.toggle("hidden", !v);
+        if (emailVal.textContent !== v) emailVal.textContent = v;
+      }
+      var emailCopyTimer = null;
+      emailCopyBtn.addEventListener("click", function () {
+        var v = (clientEmailInput.value || "").trim(); if (!v) return;
+        playSound("click");   // same sound as Estimates' client email Copy button
+        copyText(v).then(function () {
+          emailCopyBtn.textContent = t("copied"); emailCopyBtn.classList.add("copied");
+        }, function () {
+          emailCopyBtn.textContent = t("copyFailed"); emailCopyBtn.classList.remove("copied");
+        }).then(function () {
+          if (emailCopyTimer) clearTimeout(emailCopyTimer);
+          emailCopyTimer = setTimeout(function () { emailCopyBtn.textContent = t("copy"); emailCopyBtn.classList.remove("copied"); emailCopyTimer = null; }, 2000);
+        });
+      });
+      clientEmailInput.addEventListener("input", renderEmailCard);
+
+      function saveCurrentProject() {
+        if (!requireName()) return false;
         var list = loadProjects();
         var now = new Date().toISOString();
         var folder = saveToSel.value || autoFolder() || "driveways";
@@ -1794,7 +1918,7 @@
           }
         }
         if (!updated) list.unshift(record);
-        if (!storeProjects(list)) { toast("Storage full", true); return; }
+        if (!storeProjects(list)) { toast("Storage full", true); return false; }
         editingId = record.id;
         saveToManual = true;
         if (record.clientId) pickedClient = { id: record.clientId, name: record.client };
@@ -1803,7 +1927,9 @@
         toast(t(updated ? "updatedIn" : "savedTo", { folder: folderName(folder) }));
         renderEditing();
         syncProjectToSheet(record);
-      });
+        return true;
+      }
+      saveBtn.addEventListener("click", function () { saveCurrentProject(); });
 
       function openProject(id) {
         var p = loadProjects().filter(function (x) { return x.id === id; })[0];
@@ -2368,9 +2494,52 @@
         });
         try { $("pick-search").focus({ preventScroll: true }); } catch (err) {}
       }
+      /* Picking a client while the current project has unsaved content asks first, so the new client
+         never lands on (and a later Save never overwrites) the current project. Same prompt as Estimates. */
+      var pickGuard = $("pick-guard");
+      var pickGuardOpenFor = null;   // editingId captured when the prompt opened
+      function hidePickGuard() { pickGuard.classList.add("hidden"); pickGuardOpenFor = null; }
+      function showPickGuard() {
+        pickGuardOpenFor = editingId || null;
+        pickGuard.classList.remove("hidden");
+        var c = $("pick-guard-cancel");
+        if (c) { try { c.focus({ preventScroll: true }); } catch (err) {} }
+      }
+      // Estimates rule: ask if a saved project is open, a client was picked, or any field has content.
+      function projectHasContent() {
+        if (editingId || pickedClient) return true;
+        return formIsDirty();
+      }
+      function pickNeedsGuard() {
+        return projectHasContent();
+      }
+      // After Save & Continue or Don't Save: blank the page and unlink any open saved project,
+      // so the picked client starts a new project.
+      function startFreshForPick() {
+        resetForm();
+        try { sessionStorage.removeItem(DRAFT_KEY); } catch (err) {}
+      }
+      $("pick-guard-save").addEventListener("click", function () {
+        if (!saveCurrentProject()) { hidePickGuard(); return; }   // e.g. no client name: stay on the project
+        hidePickGuard();
+        startFreshForPick();
+        openPicker();
+      });
+      $("pick-guard-discard").addEventListener("click", function () {
+        hidePickGuard();
+        startFreshForPick();
+        openPicker();
+      });
+      $("pick-guard-cancel").addEventListener("click", function () { hidePickGuard(); });
+      pickGuard.addEventListener("click", function (e) { if (e.target === pickGuard) hidePickGuard(); });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !pickGuard.classList.contains("hidden")) hidePickGuard();
+      });
+
       $("pick-btn").addEventListener("click", function () {
-        if ($("pick-panel").classList.contains("hidden")) openPicker();
-        else closePicker();
+        if (!$("pick-panel").classList.contains("hidden")) { closePicker(); return; }
+        if (pickNeedsGuard()) { showPickGuard(); return; }
+        openPicker();
       });
       $("pick-close").addEventListener("click", closePicker);
       $("pick-search").addEventListener("input", renderPickList);
@@ -2378,6 +2547,11 @@
         if (e.target.closest("#pick-settings")) { closePicker(); showView("settings"); return; }
         var b = e.target.closest("[data-pick]"); if (!b) return;
         var c = pickList.filter(function (x) { return x.id === b.dataset.pick; })[0]; if (!c) return;
+        if (editingId || pickedClient) {
+          // The picked client always starts a new, unlinked project, so a later Save never
+          // overwrites a saved project that is open.
+          resetForm();
+        }
         pickedClient = { id: c.id, name: c.name };
         sheetBaseline = contactSnapshot(c);
         fillContact(c);
@@ -2630,5 +2804,6 @@
       };
     })();
   </script>
+
 </body>
 </html>
