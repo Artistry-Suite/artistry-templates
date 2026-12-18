@@ -879,7 +879,7 @@
   </script>
   <script>
     (function () {
-      var APP_VERSION = "v1.15";
+      var APP_VERSION = "v1.16";
       var SETTINGS_KEY = "artistry-settings";
       var PROJECTS_KEY = "artistry-projects";
       var MUTE_KEY = "artistry-sound-muted";
@@ -1113,7 +1113,7 @@
 
       /* ---------------- audio (Web Audio) ---------------- */
       var audioCtx = null;
-      var buffers = { click: null, coin: null };
+      var buffers = { click: null, coin: null, "1up": null };
 
       function getAudioCtx() {
         var Ctx = window.AudioContext || window.webkitAudioContext;
@@ -1135,7 +1135,7 @@
       function loadSounds() {
         var ctx = getAudioCtx();
         if (!ctx) return;
-        ["click", "coin"].forEach(function (name) {
+        ["click", "coin", "1up"].forEach(function (name) {
           fetch("./sounds/" + name + ".mp3")
             .then(function (res) { return res.arrayBuffer(); })
             .then(function (data) { return decodeAudio(ctx, data.slice(0)); })
@@ -1862,7 +1862,7 @@
       var emailCopyTimer = null;
       emailCopyBtn.addEventListener("click", function () {
         var v = (clientEmailInput.value || "").trim(); if (!v) return;
-        playSound("click");   // same sound as Estimates' client email Copy button
+        playSound("coin");   // coin sound, same as the other copy buttons (Victor, 2026-12-18)
         copyText(v).then(function () {
           emailCopyBtn.textContent = t("copied"); emailCopyBtn.classList.add("copied");
         }, function () {
@@ -1922,7 +1922,7 @@
         editingId = record.id;
         saveToManual = true;
         if (record.clientId) pickedClient = { id: record.clientId, name: record.client };
-        playSound("coin");
+        playSound("1up");
         flash(saveBtn, "save", t("saved"), true);
         toast(t(updated ? "updatedIn" : "savedTo", { folder: folderName(folder) }));
         renderEditing();
