@@ -714,6 +714,7 @@
     <section class="s" id="folder-home">
       <h2 data-i18n="folders">Folders</h2>
       <div class="folder-grid" id="folder-grid"></div>
+      <p class="hint" id="folder-sync"></p>
     </section>
     <section class="s hidden" id="folder-list">
       <button type="button" class="back" id="folder-back">
@@ -879,13 +880,15 @@
   </script>
   <script>
     (function () {
-      var APP_VERSION = "v1.16";
+      var APP_VERSION = "v1.17";
       var SETTINGS_KEY = "artistry-settings";
       var PROJECTS_KEY = "artistry-projects";
       var MUTE_KEY = "artistry-sound-muted";
       var SUITE_CONN_KEY = "artistry-suite-connection";
       var CLIENTS_KEY = "at-clients";
       var QUEUE_KEY = "at-sheet-queue";
+      var TPL_QUEUE_KEY = "at-templates-queue";
+      var TPL_TOMB_KEY = "at-templates-tombstones";
 
       /* ---------------- UI text ---------------- */
       var UI = {
@@ -943,6 +946,7 @@
           pickFailNoCache: "Couldn't reach the client list and nothing is saved on this phone yet.",
           picked: "Filled in {name}",
           savedSheet: "Saved to sheet", willSync: "Will sync when online", syncPending: "Waiting to sync to the sheet…",
+          folderSyncing: "Syncing projects with sheet…", folderSynced: "Projects synced with sheet", folderSyncOffline: "Offline — showing projects on this device",
           sheetTitle: "Client list connection", sheetD: "Lets you pick clients from your Artistry Suite Data sheet.",
           sheetShared: "Shared with other Artistry apps on this device",
           sheetUrl: "Connection URL", sheetKey: "Private key", sheetKeyPh: "Paste your key", testConn: "Test connection",
@@ -1005,6 +1009,7 @@
           pickFailNoCache: "No se pudo conectar y todavía no hay lista guardada en este teléfono.",
           picked: "Se llenó {name}",
           savedSheet: "Guardado en la hoja", willSync: "Se sincronizará cuando haya conexión", syncPending: "Esperando para sincronizar con la hoja…",
+          folderSyncing: "Sincronizando proyectos con la hoja…", folderSynced: "Proyectos sincronizados con la hoja", folderSyncOffline: "Sin conexión — mostrando los proyectos en este dispositivo",
           sheetTitle: "Conexión de la lista de clientes", sheetD: "Le permite elegir clientes de su hoja Artistry Suite Data.",
           sheetShared: "Compartida con otras apps de Artistry en este dispositivo",
           sheetUrl: "URL de conexión", sheetKey: "Clave privada", sheetKeyPh: "Pegue su clave", testConn: "Probar conexión",
@@ -1099,6 +1104,7 @@
       var pickedClient = null;
       var sheetBaseline = null;
       var lastSyncKey = "";
+      var lastFolderSyncKey = "";
 
       var $ = function (id) { return document.getElementById(id); };
       var statementEl = $("statement"), emailEl = $("email"), subjectEl = $("subject"), clientTextEl = $("client-text");
@@ -1221,7 +1227,7 @@
       function showView(name, push) {
         for (var v in views) views[v].classList.toggle("hidden", v !== name);
         currentView = name;
-        if (name === "folders") renderFolders();
+        if (name === "folders") { renderFolders(); syncTemplatesFromSheet(); }
         if (name === "settings") renderSettings();
         window.scrollTo(0, 0);
         if (push !== false) {
@@ -1644,6 +1650,7 @@
         render();
         renderContactWarn();
         if (lastSyncKey) setSyncStatus(t(lastSyncKey), lastSyncKey === "willSync" ? "warn" : "");
+        if (lastFolderSyncKey) setFolderSyncStatus(t(lastFolderSyncKey), lastFolderSyncKey === "folderSyncOffline" ? "warn" : "");
         if (currentView === "folders") renderFolders();
         renderSettings();
       }
@@ -1919,6 +1926,7 @@
         }
         if (!updated) list.unshift(record);
         if (!storeProjects(list)) { toast("Storage full", true); return false; }
+        clearTombstone(record.id);
         editingId = record.id;
         saveToManual = true;
         if (record.clientId) pickedClient = { id: record.clientId, name: record.client };
@@ -1946,12 +1954,14 @@
         clientInput.value = p.client || "";
         descInput.value = p.description || "";
         commentsInput.value = d.comments || "";
-        streetInput.value = p.street || "";
-        cityInput.value = p.city || "";
-        stateInput.value = (p.state || "").toUpperCase();
-        zipInput.value = p.zip || "";
-        phoneInput.value = p.phone || "";
-        clientEmailInput.value = p.clientEmail || p.emailAddress || "";
+        var cachedC = p.clientId ? findCachedRow(p.clientId) : null;
+        if (!clientInput.value && cachedC && cachedC.name) clientInput.value = cachedC.name;
+        streetInput.value = p.street || (cachedC && cachedC.street) || "";
+        cityInput.value = p.city || (cachedC && cachedC.city) || "";
+        stateInput.value = (p.state || (cachedC && cachedC.state) || "").toUpperCase();
+        zipInput.value = p.zip || (cachedC && cachedC.zip) || "";
+        phoneInput.value = p.phone || (cachedC && cachedC.phone) || "";
+        clientEmailInput.value = p.clientEmail || p.emailAddress || (cachedC && cachedC.email) || "";
         pickedClient = p.clientId ? { id: p.clientId, name: p.client || "" } : null;
         sheetBaseline = p.sheetSnapshot || (p.clientId ? snapshotFromCache(p.clientId) : null) || null;
         sqftInput.value = state.sqft;
@@ -2036,10 +2046,14 @@
           var p = list.filter(function (x) { return x.id === id; })[0];
           if (!p) return;
           if (!window.confirm(t("confirmDelete", { name: p.client || "—" }))) return;
+          var delTs = new Date().toISOString();
           storeProjects(list.filter(function (x) { return x.id !== id; }));
+          recordTombstone(id, delTs);
+          removeTemplateQueueItem(id);
           if (editingId === id) { editingId = null; renderEditing(); }
           toast(t("deleted"));
           renderFolders();
+          syncTemplateDelete(id, delTs);
         }
       });
       $("folder-back").addEventListener("click", function () { openFolder = null; renderFolders(); });
@@ -2143,9 +2157,15 @@
             n += 1;
           });
           storeProjects(list);
+          incoming.forEach(function (p) {
+            if (!p || typeof p !== "object" || !p.id || FOLDERS.indexOf(p.folder) === -1) return;
+            clearTombstone(p.id);
+            if (sheetConfigured() && !templatesUnsupported) queueTemplateOp("upsert", p.id, p.updated || new Date().toISOString());
+          });
           toast(t("restoreDone", { n: n }), n === 0);
           input.value = "";
           renderSettings();
+          if (n > 0 && sheetConfigured()) syncTemplatesFromSheet();
         };
         reader.readAsText(file);
       });
@@ -2235,7 +2255,8 @@
       function refreshOpenSyncStatus() {
         if (!sheetConfigured()) { lastSyncKey = ""; setSyncStatus(""); return; }
         var q = loadQueue();
-        if (editingId && q.some(function (x) { return x.projectId === editingId; })) {
+        var tq = loadTemplateQueue();
+        if (editingId && (q.some(function (x) { return x.projectId === editingId; }) || tq.some(function (x) { return x.id === editingId && x.op === "upsert"; }))) {
           lastSyncKey = "willSync";
           setSyncStatus(t("willSync"), "warn");
         } else {
@@ -2383,6 +2404,319 @@
         lastSyncKey = "savedSheet";
         setSyncStatus(t("savedSheet"));
       }
+      /* ---------------- Templates tab sync (cross-device) ---------------- */
+      var templatesUnsupported = false;
+      var tplFlushing = false;
+      var tplSyncing = false;
+
+      function isUnknownActionError(err) {
+        return !!(err && /unknown action/i.test(String(err.message || err)));
+      }
+      function setFolderSyncStatus(msg, kind) {
+        var el = $("folder-sync"); if (!el) return;
+        el.textContent = msg || "";
+        el.className = "hint" + (kind ? " " + kind : "");
+      }
+      function loadTemplateQueue() {
+        try { var q = JSON.parse(localStorage.getItem(TPL_QUEUE_KEY) || "[]"); return Array.isArray(q) ? q : []; } catch (err) { return []; }
+      }
+      function storeTemplateQueue(q) { try { localStorage.setItem(TPL_QUEUE_KEY, JSON.stringify(q)); } catch (err) {} }
+      function removeTemplateQueueItem(id) {
+        storeTemplateQueue(loadTemplateQueue().filter(function (x) { return x.id !== id; }));
+      }
+      function queueTemplateOp(op, id, updated) {
+        var q = loadTemplateQueue().filter(function (x) { return x.id !== id; });
+        q.push({ op: op, id: id, updated: updated || new Date().toISOString(), queued: new Date().toISOString() });
+        storeTemplateQueue(q);
+      }
+      function loadTombstones() {
+        try {
+          var m = JSON.parse(localStorage.getItem(TPL_TOMB_KEY) || "{}");
+          return (m && typeof m === "object" && !Array.isArray(m)) ? m : {};
+        } catch (err) { return {}; }
+      }
+      function storeTombstones(m) { try { localStorage.setItem(TPL_TOMB_KEY, JSON.stringify(m)); } catch (err) {} }
+      function recordTombstone(id, updated) {
+        if (!id) return;
+        var m = loadTombstones();
+        var ts = updated || new Date().toISOString();
+        if (!m[id] || ts > m[id]) { m[id] = ts; storeTombstones(m); }
+      }
+      function clearTombstone(id) {
+        if (!id) return;
+        var m = loadTombstones();
+        if (m[id]) { delete m[id]; storeTombstones(m); }
+      }
+      function projectToSheetTemplate(rec) {
+        var d = (rec && rec.data) || {};
+        return {
+          id: String(rec.id || ""),
+          clientId: String(rec.clientId || ""),
+          client: String(rec.client || ""),
+          folder: String(rec.folder || "driveways"),
+          description: String(rec.description || ""),
+          area: String(d.area || ""),
+          job: String(d.job || ""),
+          sqft: String(d.sqft || ""),
+          material: String(d.material || ""),
+          quoted: String(d.quoted || ""),
+          permit: String(d.permit || ""),
+          cost: String(d.cost || ""),
+          comments: String(d.comments || ""),
+          lang: rec.lang === "es" ? "es" : "en",
+          emailLang: (rec.emailLang || rec.lang) === "es" ? "es" : "en",
+          textLang: (rec.textLang || settings.tplLang) === "es" ? "es" : "en",
+          created: String(rec.created || rec.updated || new Date().toISOString()),
+          updated: String(rec.updated || rec.created || new Date().toISOString()),
+          deleted: false
+        };
+      }
+      function sheetTemplateToProject(tpl, existing) {
+        var folder = FOLDERS.indexOf(tpl.folder) !== -1 ? tpl.folder : "driveways";
+        var cid = String(tpl.clientId || (existing && existing.clientId) || "");
+        var cached = cid ? findCachedRow(cid) : null;
+        var sameClient = existing && (!cid || !existing.clientId || existing.clientId === cid);
+        return {
+          id: String(tpl.id),
+          folder: folder,
+          client: String(tpl.client || (cached && cached.name) || (existing && existing.client) || ""),
+          description: String(tpl.description || ""),
+          street: (sameClient && existing.street) || (cached && cached.street) || "",
+          city: (sameClient && existing.city) || (cached && cached.city) || "",
+          state: ((sameClient && existing.state) || (cached && cached.state) || "").toUpperCase(),
+          zip: (sameClient && existing.zip) || (cached && cached.zip) || "",
+          phone: (sameClient && existing.phone) || (cached && cached.phone) || "",
+          clientEmail: (sameClient && existing.clientEmail) || (cached && cached.email) || "",
+          clientId: cid,
+          sheetSnapshot: (sameClient && existing.sheetSnapshot) || (cached ? contactSnapshot(cached) : null),
+          data: {
+            area: String(tpl.area || ""),
+            job: String(tpl.job || ""),
+            sqft: String(tpl.sqft || ""),
+            material: String(tpl.material || ""),
+            quoted: String(tpl.quoted || ""),
+            permit: String(tpl.permit || ""),
+            cost: String(tpl.cost || ""),
+            comments: String(tpl.comments || "")
+          },
+          lang: tpl.lang === "es" ? "es" : "en",
+          emailLang: (tpl.emailLang || tpl.lang) === "es" ? "es" : "en",
+          textLang: (tpl.textLang || settings.tplLang) === "es" ? "es" : "en",
+          created: String(tpl.created || tpl.updated || new Date().toISOString()),
+          updated: String(tpl.updated || tpl.created || new Date().toISOString())
+        };
+      }
+      function sheetPost(body) {
+        var href;
+        try { href = new URL(connection.url.trim()).toString(); } catch (err) { return Promise.reject(new Error("bad-url")); }
+        var payload = Object.assign({ key: connection.key.trim() }, body);
+        return fetch(href, {
+          method: "POST",
+          redirect: "follow",
+          cache: "no-store",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        }).then(function (r) {
+          if (!r.ok) throw new Error("http-" + r.status);
+          return r.json();
+        }).then(function (j) {
+          if (!j || j.ok !== true) throw new Error(j && j.error === "unauthorized" ? "unauthorized" : (j && j.error) || "bad-response");
+          return j;
+        });
+      }
+      function sheetTemplateUpsert(rec) {
+        var tpl = projectToSheetTemplate(rec);
+        var serialized = JSON.stringify(tpl);
+        var href = "";
+        try { href = sheetUrlWith("templates_upsert", { template: serialized }); } catch (err) { return Promise.reject(new Error("bad-url")); }
+        if (href.length > 6000) {
+          return sheetPost({ action: "templates_upsert", template: tpl });
+        }
+        return sheetRequest("templates_upsert", { template: serialized });
+      }
+      function sheetTemplateDelete(id, updated) {
+        return sheetRequest("templates_delete", { id: id, updated: updated || new Date().toISOString() });
+      }
+      function handleTemplatesUnsupported() {
+        templatesUnsupported = true;
+        storeTemplateQueue([]);
+        lastFolderSyncKey = "";
+        setFolderSyncStatus("");
+      }
+      function syncTemplateUpsert(rec) {
+        if (!sheetConfigured() || templatesUnsupported || !rec || !rec.id) return Promise.resolve(false);
+        return sheetTemplateUpsert(rec).then(function () {
+          removeTemplateQueueItem(rec.id);
+          return true;
+        }, function (err) {
+          if (isUnknownActionError(err)) { handleTemplatesUnsupported(); return false; }
+          queueTemplateOp("upsert", rec.id, rec.updated);
+          lastSyncKey = "willSync";
+          setSyncStatus(t("willSync"), "warn");
+          return false;
+        });
+      }
+      function syncTemplateDelete(id, updated) {
+        if (!sheetConfigured() || templatesUnsupported || !id) return Promise.resolve(false);
+        return sheetTemplateDelete(id, updated).then(function () {
+          removeTemplateQueueItem(id);
+          return true;
+        }, function (err) {
+          if (isUnknownActionError(err)) { handleTemplatesUnsupported(); return false; }
+          queueTemplateOp("delete", id, updated);
+          return false;
+        });
+      }
+      function flushTemplateQueue() {
+        if (tplFlushing || !sheetConfigured() || templatesUnsupported) return Promise.resolve(true);
+        var q = loadTemplateQueue();
+        if (!q.length) return Promise.resolve(true);
+        tplFlushing = true;
+        return new Promise(function (resolve) {
+          var run = function (i) {
+            if (i >= q.length) {
+              tplFlushing = false;
+              resolve(true);
+              return;
+            }
+            var item = q[i];
+            if (item.op === "delete") {
+              sheetTemplateDelete(item.id, item.updated).then(function () {
+                removeTemplateQueueItem(item.id);
+                run(i + 1);
+              }, function (err) {
+                tplFlushing = false;
+                if (isUnknownActionError(err)) { handleTemplatesUnsupported(); resolve(true); return; }
+                resolve(false);
+              });
+              return;
+            }
+            var rec = loadProjects().filter(function (x) { return x.id === item.id; })[0];
+            if (!rec) {
+              removeTemplateQueueItem(item.id);
+              run(i + 1);
+              return;
+            }
+            sheetTemplateUpsert(rec).then(function () {
+              removeTemplateQueueItem(item.id);
+              run(i + 1);
+            }, function (err) {
+              tplFlushing = false;
+              if (isUnknownActionError(err)) { handleTemplatesUnsupported(); resolve(true); return; }
+              resolve(false);
+            });
+          };
+          run(0);
+        });
+      }
+      function syncTemplatesFromSheet() {
+        if (tplSyncing || !sheetConfigured() || templatesUnsupported) {
+          if (!sheetConfigured() || templatesUnsupported) { lastFolderSyncKey = ""; setFolderSyncStatus(""); }
+          return Promise.resolve();
+        }
+        tplSyncing = true;
+        lastFolderSyncKey = "folderSyncing";
+        setFolderSyncStatus(t("folderSyncing"));
+        return flushSheetQueue().then(function () {
+          return flushTemplateQueue();
+        }).then(function () {
+          if (templatesUnsupported) return null;
+          return Promise.all([
+            fetchClients().catch(function () { return null; }),
+            sheetRequest("templates_list")
+          ]);
+        }).then(function (pair) {
+          if (!pair) return;
+          var j = pair[1];
+          var remoteList = Array.isArray(j && j.templates) ? j.templates : [];
+          var localList = loadProjects();
+          var tombstones = loadTombstones();
+          var localById = {};
+          localList.forEach(function (p) { localById[p.id] = p; });
+          var remoteById = {};
+          var toPushUp = [];
+          var toPushDel = [];
+          var changed = false;
+
+          remoteList.forEach(function (r) {
+            if (!r || !r.id) return;
+            remoteById[r.id] = r;
+            var rTs = String(r.updated || r.created || "");
+            var loc = localById[r.id];
+            var lTs = loc ? String(loc.updated || loc.created || "") : "";
+            var tombTs = tombstones[r.id] || "";
+
+            if (r.deleted) {
+              if (loc) {
+                if (!lTs || rTs >= lTs) {
+                  delete localById[r.id];
+                  if (!tombTs || rTs > tombTs) tombstones[r.id] = rTs;
+                  if (editingId === r.id) { editingId = null; renderEditing(); }
+                  changed = true;
+                } else {
+                  toPushUp.push(loc);
+                }
+              } else if (!tombTs || rTs > tombTs) {
+                tombstones[r.id] = rTs;
+              }
+              return;
+            }
+
+            if (tombTs && (!rTs || tombTs >= rTs)) {
+              toPushDel.push({ id: r.id, updated: tombTs });
+              return;
+            }
+
+            if (!loc) {
+              if (tombTs) delete tombstones[r.id];
+              localById[r.id] = sheetTemplateToProject(r, null);
+              changed = true;
+            } else if (rTs > lTs) {
+              localById[r.id] = sheetTemplateToProject(r, loc);
+              changed = true;
+            } else if (lTs > rTs) {
+              toPushUp.push(loc);
+            }
+          });
+
+          // Migrate existing local-only projects up to the Templates tab
+          localList.forEach(function (loc) {
+            if (!remoteById[loc.id] && localById[loc.id]) {
+              toPushUp.push(loc);
+            }
+          });
+
+          var merged = Object.keys(localById).map(function (id) { return localById[id]; });
+          merged.sort(function (a, b) { return String(b.updated || "").localeCompare(String(a.updated || "")); });
+          if (changed) storeProjects(merged);
+          storeTombstones(tombstones);
+          if (currentView === "folders") renderFolders();
+
+          var pushChain = Promise.resolve();
+          toPushUp.forEach(function (rec) {
+            pushChain = pushChain.then(function () { return syncTemplateUpsert(rec); });
+          });
+          toPushDel.forEach(function (d) {
+            pushChain = pushChain.then(function () { return syncTemplateDelete(d.id, d.updated); });
+          });
+          return pushChain.then(function () {
+            if (!templatesUnsupported) {
+              lastFolderSyncKey = "folderSynced";
+              setFolderSyncStatus(t("folderSynced"));
+            }
+          });
+        }).catch(function (err) {
+          if (isUnknownActionError(err)) {
+            handleTemplatesUnsupported();
+          } else {
+            lastFolderSyncKey = "folderSyncOffline";
+            setFolderSyncStatus(t("folderSyncOffline"), "warn");
+          }
+        }).then(function () {
+          tplSyncing = false;
+        });
+      }
+
       function syncProjectToSheet(rec) {
         if (!sheetConfigured()) { lastSyncKey = ""; setSyncStatus(""); return; }
         lastSyncKey = "syncPending";
@@ -2393,13 +2727,17 @@
           var payload = buildSheetClient(rec, id, baseline);
           return sheetUpsert(payload).then(function (result) {
             applySheetResult(rec.id, rec, result, payload);
+            var latest = loadProjects().filter(function (x) { return x.id === rec.id; })[0] || rec;
+            return syncTemplateUpsert(latest);
           }, function () {
             queueWrite(rec.id, payload);
+            if (!templatesUnsupported) queueTemplateOp("upsert", rec.id, rec.updated);
             lastSyncKey = "willSync";
             setSyncStatus(t("willSync"), "warn");
           });
         }, function () {
           queueWrite(rec.id, buildSheetClient(rec, rec.clientId || "", sheetBaseline || rec.sheetSnapshot || null));
+          if (!templatesUnsupported) queueTemplateOp("upsert", rec.id, rec.updated);
           lastSyncKey = "willSync";
           setSyncStatus(t("willSync"), "warn");
         });
@@ -2407,31 +2745,39 @@
       var flushing = false;
       var sheetTesting = false;
       function flushSheetQueue() {
-        if (flushing || !sheetConfigured()) return;
+        if (flushing || !sheetConfigured()) return Promise.resolve();
         var q = loadQueue();
-        if (!q.length) return;
+        if (!q.length) return flushTemplateQueue();
         flushing = true;
-        var run = function (i) {
-          if (i >= q.length) {
-            flushing = false;
-            if (!loadQueue().length) { lastSyncKey = "savedSheet"; setSyncStatus(t("savedSheet")); }
-            return;
-          }
-          var item = q[i];
-          sheetUpsert(item.client).then(function (result) {
-            var list = loadProjects();
-            var rec = list.filter(function (x) { return x.id === item.projectId; })[0] || {
-              id: item.projectId,
-              client: (item.client && item.client.name) || "",
-              street: (item.client && item.client.street) || "",
-              clientEmail: (item.client && item.client.email) || ""
-            };
-            applySheetResult(item.projectId, rec, result, item.client);
-            storeQueue(loadQueue().filter(function (x) { return x.projectId !== item.projectId; }));
-            run(i + 1);
-          }, function () { flushing = false; lastSyncKey = "willSync"; setSyncStatus(t("willSync"), "warn"); });
-        };
-        run(0);
+        return new Promise(function (resolve) {
+          var run = function (i) {
+            if (i >= q.length) {
+              flushing = false;
+              flushTemplateQueue().then(function (ok) {
+                if (ok && !loadQueue().length && !loadTemplateQueue().length) {
+                  lastSyncKey = "savedSheet";
+                  setSyncStatus(t("savedSheet"));
+                }
+                resolve();
+              });
+              return;
+            }
+            var item = q[i];
+            sheetUpsert(item.client).then(function (result) {
+              var list = loadProjects();
+              var rec = list.filter(function (x) { return x.id === item.projectId; })[0] || {
+                id: item.projectId,
+                client: (item.client && item.client.name) || "",
+                street: (item.client && item.client.street) || "",
+                clientEmail: (item.client && item.client.email) || ""
+              };
+              applySheetResult(item.projectId, rec, result, item.client);
+              storeQueue(loadQueue().filter(function (x) { return x.projectId !== item.projectId; }));
+              run(i + 1);
+            }, function () { flushing = false; lastSyncKey = "willSync"; setSyncStatus(t("willSync"), "warn"); resolve(); });
+          };
+          run(0);
+        });
       }
 
       var pickList = [];
@@ -2560,8 +2906,8 @@
         toast(t("picked", { name: c.name }));
       });
 
-      $("sheet-url").addEventListener("input", function () { connection.url = this.value.trim(); saveConnection(); });
-      $("sheet-key").addEventListener("input", function () { connection.key = this.value.trim(); saveConnection(); });
+      $("sheet-url").addEventListener("input", function () { connection.url = this.value.trim(); templatesUnsupported = false; saveConnection(); });
+      $("sheet-key").addEventListener("input", function () { connection.key = this.value.trim(); templatesUnsupported = false; saveConnection(); });
       $("sheet-test").addEventListener("click", function () {
         var st = $("sheet-status");
         connection.url = $("sheet-url").value.trim();
@@ -2570,18 +2916,19 @@
         if (!sheetConfigured()) { st.className = "hint warn"; st.textContent = t("testNeed"); return; }
         st.className = "hint";
         st.textContent = t("testing");
+        templatesUnsupported = false;
         sheetTesting = true;
         sheetRequest("ping").then(function () {
           return fetchClients().then(function (list) {
             sheetTesting = false;
             st.className = "hint";
             st.textContent = t("testOk", { n: list.length });
-            flushSheetQueue();
+            syncTemplatesFromSheet();
           }, function () {
             sheetTesting = false;
             st.className = "hint";
             st.textContent = t("testOk", { n: 0 });
-            flushSheetQueue();
+            syncTemplatesFromSheet();
           });
         }, function (err) {
           sheetTesting = false;
@@ -2595,8 +2942,8 @@
       resetForm();
       applyLanguage();
       loadSounds();
-      window.addEventListener("online", flushSheetQueue);
-      setTimeout(flushSheetQueue, 1600);
+      window.addEventListener("online", function () { syncTemplatesFromSheet(); });
+      setTimeout(function () { if (sheetConfigured()) syncTemplatesFromSheet(); }, 1600);
 
       var DRAFT_KEY = "at-update-draft";
 
@@ -2666,7 +3013,7 @@
       }
 
       function hasUnsavedWork() {
-        if (flushing || sheetTesting || lastSyncKey === "syncPending") return true;
+        if (flushing || tplFlushing || tplSyncing || sheetTesting || lastSyncKey === "syncPending") return true;
         return formIsDirty();
       }
 
@@ -2796,6 +3143,9 @@
         writeSharedConnection: writeSharedConnection, cleanSettings: cleanSettings,
         buildSheetClient: buildSheetClient, contactSnapshot: contactSnapshot,
         loadQueue: loadQueue, flushSheetQueue: flushSheetQueue,
+        loadTemplateQueue: loadTemplateQueue, flushTemplateQueue: flushTemplateQueue,
+        loadTombstones: loadTombstones, projectToSheetTemplate: projectToSheetTemplate,
+        syncTemplatesFromSheet: syncTemplatesFromSheet,
         syncProjectToSheet: syncProjectToSheet, loadCache: loadCache,
         sheetConfigured: sheetConfigured, newestFirst: newestFirst,
         findClientMatch: findClientMatch, APP_VERSION: APP_VERSION,
