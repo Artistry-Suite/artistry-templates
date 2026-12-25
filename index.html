@@ -412,6 +412,32 @@
     }
     .proj .del svg { width: 22px; height: 22px; }
     .empty { color: var(--muted-text); font-style: italic; padding: 14px 2px 4px; }
+
+    /* v1.18: cloud sync status, same dot style as Artistry Cam */
+    .cloud-bar { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--btn-border); background: var(--btn-bg); }
+    .cloud-bar .cloud-main { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+    .cloud-bar .cloud-text { font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.3; }
+    .cloud-bar .cloud-sub { display: block; font-size: 12px; font-weight: 500; color: var(--muted-text); margin-top: 1px; }
+    .cloud-sync-btn { flex: 0 0 auto; border: 1.5px solid var(--gold); background: rgba(232,195,122,.10); color: var(--gold); border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .cloud-sync-btn:disabled { opacity: .55; cursor: default; }
+    .status-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; background: #8a938c; }
+    .is-synced > .status-dot, .status-dot.is-synced { background: #2ecc71; box-shadow: 0 0 8px rgba(46,204,113,.55); }
+    .is-syncing > .status-dot, .status-dot.is-syncing { background: #e0b34a; box-shadow: 0 0 8px rgba(224,179,74,.55); animation: sync-pulse 1.1s ease-in-out infinite; }
+    .is-pending > .status-dot, .status-dot.is-pending { background: #e0b34a; box-shadow: 0 0 8px rgba(224,179,74,.5); }
+    .is-error > .status-dot, .status-dot.is-error { background: #e74c3c; box-shadow: 0 0 8px rgba(231,76,60,.5); }
+    .is-local > .status-dot, .status-dot.is-local { background: #8a938c; }
+    @keyframes sync-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .55; transform: scale(.86); } }
+    @media (prefers-reduced-motion: reduce) { .is-syncing > .status-dot, .status-dot.is-syncing { animation: none; } }
+    .proj-sync { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; vertical-align: middle; }
+    .proj-sync .status-dot { width: 8px; height: 8px; }
+    .proj-sync-t { font-size: 12px; font-weight: 600; color: var(--muted-text); }
+    .proj-sync.is-synced .proj-sync-t { color: #2ecc71; }
+    body.light .proj-sync.is-synced .proj-sync-t { color: #1e8a4c; }
+    .proj-sync.is-error .proj-sync-t { color: var(--danger); }
+    .folder .folder-cloud { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted-text); }
+    .folder .folder-cloud .status-dot { width: 8px; height: 8px; }
+    #folder-sync { display: none; }
+
     .set-row { padding: 10px 0; border-bottom: 1px solid var(--card-border); }
     .set-row:last-child { border-bottom: 0; }
     .set-row .t { font-weight: 700; font-size: 15px; margin: 0 0 2px 4px; }
@@ -711,6 +737,10 @@
 
   <!-- ===================== FOLDERS ===================== -->
   <div id="view-folders" class="view hidden">
+    <div class="cloud-bar" id="cloud-bar" role="status" aria-live="polite">
+      <span class="cloud-main"><span class="status-dot" id="cloud-bar-dot" aria-hidden="true"></span><span class="cloud-text" id="cloud-bar-text"></span></span>
+      <button type="button" class="cloud-sync-btn" id="cloud-sync-btn" data-sound="none"></button>
+    </div>
     <section class="s" id="folder-home">
       <h2 data-i18n="folders">Folders</h2>
       <div class="folder-grid" id="folder-grid"></div>
@@ -880,7 +910,7 @@
   </script>
   <script>
     (function () {
-      var APP_VERSION = "v1.17";
+      var APP_VERSION = "v1.18";
       var SETTINGS_KEY = "artistry-settings";
       var PROJECTS_KEY = "artistry-projects";
       var MUTE_KEY = "artistry-sound-muted";
@@ -889,6 +919,7 @@
       var QUEUE_KEY = "at-sheet-queue";
       var TPL_QUEUE_KEY = "at-templates-queue";
       var TPL_TOMB_KEY = "at-templates-tombstones";
+      var TPL_SYNCED_KEY = "at-templates-synced";
 
       /* ---------------- UI text ---------------- */
       var UI = {
@@ -947,6 +978,11 @@
           picked: "Filled in {name}",
           savedSheet: "Saved to sheet", willSync: "Will sync when online", syncPending: "Waiting to sync to the sheet…",
           folderSyncing: "Syncing projects with sheet…", folderSynced: "Projects synced with sheet", folderSyncOffline: "Offline — showing projects on this device",
+          cloudSynced: "Synced", cloudSyncing: "Syncing", cloudPending: "Pending", cloudError: "Not synced", cloudLocal: "On this device",
+          cloudAllSynced: "{n} of {n} synced", cloudAllSynced1: "1 of 1 synced", cloudSyncingN: "Syncing {n}…",
+          cloudPendingN: "{n} pending", cloudErrorN: "{n} not synced", cloudLocalAll: "On this device only",
+          cloudCount: "{s} synced · {u} syncing", cloudSyncNow: "Sync now", cloudNoProjects: "No saved projects",
+          cloudUnsupported: "This sheet's script does not support project sync yet",
           sheetTitle: "Client list connection", sheetD: "Lets you pick clients from your Artistry Suite Data sheet.",
           sheetShared: "Shared with other Artistry apps on this device",
           sheetUrl: "Connection URL", sheetKey: "Private key", sheetKeyPh: "Paste your key", testConn: "Test connection",
@@ -1010,6 +1046,11 @@
           picked: "Se llenó {name}",
           savedSheet: "Guardado en la hoja", willSync: "Se sincronizará cuando haya conexión", syncPending: "Esperando para sincronizar con la hoja…",
           folderSyncing: "Sincronizando proyectos con la hoja…", folderSynced: "Proyectos sincronizados con la hoja", folderSyncOffline: "Sin conexión — mostrando los proyectos en este dispositivo",
+          cloudSynced: "Sincronizado", cloudSyncing: "Sincronizando", cloudPending: "Pendiente", cloudError: "Sin sincronizar", cloudLocal: "En este dispositivo",
+          cloudAllSynced: "{n} de {n} sincronizados", cloudAllSynced1: "1 de 1 sincronizado", cloudSyncingN: "Sincronizando {n}…",
+          cloudPendingN: "{n} pendiente", cloudErrorN: "{n} sin sincronizar", cloudLocalAll: "Solo en este dispositivo",
+          cloudCount: "{s} sincronizados · {u} sincronizando", cloudSyncNow: "Sincronizar ahora", cloudNoProjects: "No hay proyectos guardados",
+          cloudUnsupported: "El script de esta hoja todavía no admite la sincronización de proyectos",
           sheetTitle: "Conexión de la lista de clientes", sheetD: "Le permite elegir clientes de su hoja Artistry Suite Data.",
           sheetShared: "Compartida con otras apps de Artistry en este dispositivo",
           sheetUrl: "URL de conexión", sheetKey: "Clave privada", sheetKeyPh: "Pegue su clave", testConn: "Probar conexión",
@@ -1927,6 +1968,10 @@
         if (!updated) list.unshift(record);
         if (!storeProjects(list)) { toast("Storage full", true); return false; }
         clearTombstone(record.id);
+        if (sheetConfigured() && !templatesUnsupported) {
+          queueTemplateOp("upsert", record.id, record.updated);
+          if (navigator.onLine) tplInflight[record.id] = true;
+        }
         editingId = record.id;
         saveToManual = true;
         if (record.clientId) pickedClient = { id: record.clientId, name: record.client };
@@ -1991,6 +2036,9 @@
 
       function renderFolders() {
         var list = loadProjects();
+        var syncedMapF = loadSyncedMap();
+        var queuedF = queuedIds();
+        renderCloudBar();
         var grid = $("folder-grid");
         grid.innerHTML = "";
         FOLDERS.forEach(function (id) {
@@ -1999,7 +2047,10 @@
           b.type = "button";
           b.className = "folder";
           b.setAttribute("data-folder", id);
-          b.innerHTML = FOLDER_ICON + "<span>" + escapeHtml(folderName(id)) + '</span><span class="count">' + escapeHtml(countText(n)) + "</span>";
+          var fStates = list.filter(function (p) { return p.folder === id; }).map(function (p) { return projectCloudState(p, syncedMapF, queuedF); });
+          var worst = folderWorstState(fStates);
+          var cloudBit = (n && worst) ? '<span class="folder-cloud is-' + worst + '"><span class="status-dot is-' + worst + '" aria-hidden="true"></span>' + escapeHtml(cloudLabel(worst)) + "</span>" : "";
+          b.innerHTML = FOLDER_ICON + "<span>" + escapeHtml(folderName(id)) + '</span><span class="count">' + escapeHtml(countText(n)) + "</span>" + cloudBit;
           grid.appendChild(b);
         });
         var inList = !!openFolder;
@@ -2027,7 +2078,7 @@
             '<button type="button" class="open" data-open="' + escapeHtml(p.id) + '">' +
               '<div class="name"><span>' + escapeHtml(p.client || "—") + '</span><span class="amt">' + escapeHtml(amt || "—") + "</span></div>" +
               '<div class="desc">' + escapeHtml(p.description || t("noDesc")) + "</div>" +
-              '<div class="meta">' + escapeHtml(date) + "</div>" +
+              '<div class="meta">' + (function () { var st = projectCloudState(p, syncedMapF, queuedF); return '<span class="proj-sync is-' + st + '" data-cloud="' + st + '"><span class="status-dot" aria-hidden="true"></span><span class="proj-sync-t">' + escapeHtml(cloudLabel(st)) + "</span></span>"; })() + escapeHtml(date) + "</div>" +
             "</button>" +
             '<button type="button" class="del" data-del="' + escapeHtml(p.id) + '" aria-label="' + escapeHtml(t("deleteAria")) + '">' + TRASH_ICON + "</button>";
           box.appendChild(row);
@@ -2057,6 +2108,10 @@
         }
       });
       $("folder-back").addEventListener("click", function () { openFolder = null; renderFolders(); });
+      $("cloud-sync-btn").addEventListener("click", function () {
+        if (!sheetConfigured() || templatesUnsupported) return;
+        syncTemplatesFromSheet();
+      });
 
       /* ---------------- settings ---------------- */
       function renderSettings() {
@@ -2412,6 +2467,103 @@
       function isUnknownActionError(err) {
         return !!(err && /unknown action/i.test(String(err.message || err)));
       }
+
+      /* v1.18: per-project cloud sync state (Cam-style status dots).
+         synced   = the Templates tab confirmed this exact version (templates_list or templates_upsert)
+         syncing  = an upload is in flight, or a sync pass is running and this project is not confirmed yet
+         pending  = waiting to upload (queued, offline, or not confirmed and no sync running)
+         error    = the last upload attempt failed while online
+         local    = sheet sync is not set up on this device (or the sheet script has no Templates actions) */
+      var tplInflight = {};
+      var tplFailed = {};
+      var tplSyncFailed = false;
+      function loadSyncedMap() {
+        try {
+          var m = JSON.parse(localStorage.getItem(TPL_SYNCED_KEY) || "{}");
+          return (m && typeof m === "object" && !Array.isArray(m)) ? m : {};
+        } catch (err) { return {}; }
+      }
+      function markTemplateSynced(id, updated) {
+        if (!id) return;
+        var m = loadSyncedMap();
+        m[id] = String(updated || "");
+        try { localStorage.setItem(TPL_SYNCED_KEY, JSON.stringify(m)); } catch (err) {}
+        delete tplFailed[id];
+      }
+      function forgetTemplateSynced(id) {
+        var m = loadSyncedMap();
+        if (id in m) { delete m[id]; try { localStorage.setItem(TPL_SYNCED_KEY, JSON.stringify(m)); } catch (err) {} }
+        delete tplFailed[id];
+      }
+      function projectCloudState(p, syncedMap, queued) {
+        if (!sheetConfigured() || templatesUnsupported) return "local";
+        var id = p.id;
+        var ts = String(p.updated || p.created || "");
+        if (tplInflight[id]) return "syncing";
+        if (syncedMap[id] != null && String(syncedMap[id]) === ts && !queued[id]) return "synced";
+        // Queued but not in flight yet: waiting its turn (Pending), unless the last try failed while online.
+        if (queued[id]) return (tplFailed[id] || (tplSyncFailed && navigator.onLine)) ? "error" : "pending";
+        if (tplSyncing || tplFlushing) return "syncing";
+        if (tplFailed[id] || (tplSyncFailed && navigator.onLine)) return "error";
+        return "pending";
+      }
+      function cloudLabel(state) {
+        return t({ synced: "cloudSynced", syncing: "cloudSyncing", pending: "cloudPending", error: "cloudError", local: "cloudLocal" }[state] || "cloudPending");
+      }
+      function queuedIds() {
+        var q = {};
+        loadTemplateQueue().forEach(function (x) { if (x && x.id) q[x.id] = x; });
+        return q;
+      }
+      function folderWorstState(states) {
+        var order = ["error", "pending", "syncing", "local", "synced"];
+        for (var i = 0; i < order.length; i++) if (states.indexOf(order[i]) !== -1) return order[i];
+        return "";
+      }
+      function renderCloudBar() {
+        var bar = $("cloud-bar"); if (!bar) return;
+        var list = loadProjects();
+        var syncedMap = loadSyncedMap();
+        var queued = queuedIds();
+        var counts = { synced: 0, syncing: 0, pending: 0, error: 0, local: 0 };
+        list.forEach(function (p) { counts[projectCloudState(p, syncedMap, queued)]++; });
+        var n = list.length;
+        var state = "synced", text = "";
+        if (!sheetConfigured() || templatesUnsupported) {
+          state = "local";
+          text = templatesUnsupported && sheetConfigured() ? t("cloudUnsupported") : t("cloudLocalAll");
+        } else if (!n) {
+          state = tplSyncing ? "syncing" : (tplSyncFailed ? "pending" : "synced");
+          text = tplSyncing ? t("folderSyncing") : t("cloudNoProjects");
+        } else if (counts.synced === n) {
+          state = "synced";
+          text = n === 1 ? t("cloudAllSynced1") : t("cloudAllSynced", { n: n });
+        } else {
+          // Mixed: name every group so nothing waiting is hidden.
+          var es = settings.appLang === "es";
+          var parts = [];
+          if (counts.synced) parts.push(counts.synced + (es ? (counts.synced === 1 ? " sincronizado" : " sincronizados") : " synced"));
+          if (counts.syncing) parts.push(counts.syncing + (es ? " sincronizando" : " syncing"));
+          if (counts.pending) parts.push(counts.pending + (es ? (counts.pending === 1 ? " pendiente" : " pendientes") : " pending"));
+          if (counts.error) parts.push(counts.error + (es ? " sin sincronizar" : " not synced"));
+          text = parts.join(" · ");
+          state = counts.error ? "error" : counts.syncing ? "syncing" : "pending";
+        }
+        var dot = $("cloud-bar-dot");
+        dot.className = "status-dot is-" + state;
+        $("cloud-bar-text").textContent = text;
+        var btn = $("cloud-sync-btn");
+        btn.textContent = t("cloudSyncNow");
+        var canSync = sheetConfigured() && !templatesUnsupported;
+        btn.classList.toggle("hidden", !canSync);
+        btn.disabled = !!(tplSyncing || tplFlushing);
+      }
+      function refreshCloudUi() {
+        renderCloudBar();
+        if (currentView === "folders") renderFolders();
+        else renderCloudBar();
+      }
+
       function setFolderSyncStatus(msg, kind) {
         var el = $("folder-sync"); if (!el) return;
         el.textContent = msg || "";
@@ -2540,26 +2692,39 @@
       function handleTemplatesUnsupported() {
         templatesUnsupported = true;
         storeTemplateQueue([]);
+        tplInflight = {};
         lastFolderSyncKey = "";
         setFolderSyncStatus("");
+        refreshCloudUi();
       }
       function syncTemplateUpsert(rec) {
         if (!sheetConfigured() || templatesUnsupported || !rec || !rec.id) return Promise.resolve(false);
+        var sentUpdated = String(rec.updated || rec.created || "");
+        tplInflight[rec.id] = true;
+        refreshCloudUi();
         return sheetTemplateUpsert(rec).then(function () {
+          delete tplInflight[rec.id];
           removeTemplateQueueItem(rec.id);
+          markTemplateSynced(rec.id, sentUpdated);
+          refreshCloudUi();
           return true;
         }, function (err) {
+          delete tplInflight[rec.id];
           if (isUnknownActionError(err)) { handleTemplatesUnsupported(); return false; }
           queueTemplateOp("upsert", rec.id, rec.updated);
+          if (navigator.onLine) tplFailed[rec.id] = true;
           lastSyncKey = "willSync";
           setSyncStatus(t("willSync"), "warn");
+          refreshCloudUi();
           return false;
         });
       }
       function syncTemplateDelete(id, updated) {
         if (!sheetConfigured() || templatesUnsupported || !id) return Promise.resolve(false);
+        forgetTemplateSynced(id);
         return sheetTemplateDelete(id, updated).then(function () {
           removeTemplateQueueItem(id);
+          refreshCloudUi();
           return true;
         }, function (err) {
           if (isUnknownActionError(err)) { handleTemplatesUnsupported(); return false; }
@@ -2567,11 +2732,19 @@
           return false;
         });
       }
+      var tplFlushPromise = null;
       function flushTemplateQueue() {
-        if (tplFlushing || !sheetConfigured() || templatesUnsupported) return Promise.resolve(true);
+        if (!sheetConfigured() || templatesUnsupported) return Promise.resolve(true);
+        // Another flush is still uploading: wait for it instead of reporting success early,
+        // otherwise the pull below can run before queued projects reach the sheet.
+        if (tplFlushing) return tplFlushPromise || Promise.resolve(true);
         var q = loadTemplateQueue();
         if (!q.length) return Promise.resolve(true);
         tplFlushing = true;
+        tplFlushPromise = flushTemplateQueueRun(q);
+        return tplFlushPromise;
+      }
+      function flushTemplateQueueRun(q) {
         return new Promise(function (resolve) {
           var run = function (i) {
             if (i >= q.length) {
@@ -2583,10 +2756,13 @@
             if (item.op === "delete") {
               sheetTemplateDelete(item.id, item.updated).then(function () {
                 removeTemplateQueueItem(item.id);
+                forgetTemplateSynced(item.id);
                 run(i + 1);
               }, function (err) {
                 tplFlushing = false;
                 if (isUnknownActionError(err)) { handleTemplatesUnsupported(); resolve(true); return; }
+                tplSyncFailed = true;
+                refreshCloudUi();
                 resolve(false);
               });
               return;
@@ -2597,12 +2773,22 @@
               run(i + 1);
               return;
             }
+            var sentUpdated = String(rec.updated || rec.created || "");
+            tplInflight[rec.id] = true;
+            refreshCloudUi();
             sheetTemplateUpsert(rec).then(function () {
+              delete tplInflight[rec.id];
               removeTemplateQueueItem(item.id);
+              markTemplateSynced(rec.id, sentUpdated);
+              refreshCloudUi();
               run(i + 1);
             }, function (err) {
+              delete tplInflight[rec.id];
               tplFlushing = false;
               if (isUnknownActionError(err)) { handleTemplatesUnsupported(); resolve(true); return; }
+              if (navigator.onLine) tplFailed[rec.id] = true;
+              tplSyncFailed = true;
+              refreshCloudUi();
               resolve(false);
             });
           };
@@ -2615,8 +2801,10 @@
           return Promise.resolve();
         }
         tplSyncing = true;
+        tplSyncFailed = false;
         lastFolderSyncKey = "folderSyncing";
         setFolderSyncStatus(t("folderSyncing"));
+        refreshCloudUi();
         return flushSheetQueue().then(function () {
           return flushTemplateQueue();
         }).then(function () {
@@ -2690,7 +2878,19 @@
           merged.sort(function (a, b) { return String(b.updated || "").localeCompare(String(a.updated || "")); });
           if (changed) storeProjects(merged);
           storeTombstones(tombstones);
-          if (currentView === "folders") renderFolders();
+
+          // v1.18: a project is confirmed synced only when the sheet holds this exact version.
+          var syncedNow = loadSyncedMap();
+          var pushIds = {};
+          toPushUp.forEach(function (rec) { pushIds[rec.id] = true; });
+          merged.forEach(function (loc) {
+            var r = remoteById[loc.id];
+            var lTs = String(loc.updated || loc.created || "");
+            if (r && !r.deleted && !pushIds[loc.id] && String(r.updated || r.created || "") === lTs) syncedNow[loc.id] = lTs;
+            else if (syncedNow[loc.id] != null && String(syncedNow[loc.id]) !== lTs) delete syncedNow[loc.id];
+          });
+          try { localStorage.setItem(TPL_SYNCED_KEY, JSON.stringify(syncedNow)); } catch (e) {}
+          refreshCloudUi();
 
           var pushChain = Promise.resolve();
           toPushUp.forEach(function (rec) {
@@ -2700,7 +2900,13 @@
             pushChain = pushChain.then(function () { return syncTemplateDelete(d.id, d.updated); });
           });
           return pushChain.then(function () {
-            if (!templatesUnsupported) {
+            if (templatesUnsupported) return;
+            var left = loadTemplateQueue().filter(function (x) { return x && x.op !== "delete"; });
+            if (left.length) {
+              lastFolderSyncKey = "folderSyncOffline";
+              setFolderSyncStatus(t("folderSyncOffline"), "warn");
+              tplSyncFailed = true;
+            } else {
               lastFolderSyncKey = "folderSynced";
               setFolderSyncStatus(t("folderSynced"));
             }
@@ -2709,11 +2915,14 @@
           if (isUnknownActionError(err)) {
             handleTemplatesUnsupported();
           } else {
+            tplSyncFailed = true;
             lastFolderSyncKey = "folderSyncOffline";
             setFolderSyncStatus(t("folderSyncOffline"), "warn");
           }
         }).then(function () {
           tplSyncing = false;
+          if (!tplFlushing) tplInflight = {};
+          refreshCloudUi();
         });
       }
 
@@ -2732,14 +2941,20 @@
           }, function () {
             queueWrite(rec.id, payload);
             if (!templatesUnsupported) queueTemplateOp("upsert", rec.id, rec.updated);
+            delete tplInflight[rec.id];
+            if (navigator.onLine) tplFailed[rec.id] = true;
             lastSyncKey = "willSync";
             setSyncStatus(t("willSync"), "warn");
+            refreshCloudUi();
           });
         }, function () {
           queueWrite(rec.id, buildSheetClient(rec, rec.clientId || "", sheetBaseline || rec.sheetSnapshot || null));
           if (!templatesUnsupported) queueTemplateOp("upsert", rec.id, rec.updated);
+          delete tplInflight[rec.id];
+          if (navigator.onLine) tplFailed[rec.id] = true;
           lastSyncKey = "willSync";
           setSyncStatus(t("willSync"), "warn");
+          refreshCloudUi();
         });
       }
       var flushing = false;
@@ -2906,8 +3121,8 @@
         toast(t("picked", { name: c.name }));
       });
 
-      $("sheet-url").addEventListener("input", function () { connection.url = this.value.trim(); templatesUnsupported = false; saveConnection(); });
-      $("sheet-key").addEventListener("input", function () { connection.key = this.value.trim(); templatesUnsupported = false; saveConnection(); });
+      $("sheet-url").addEventListener("input", function () { connection.url = this.value.trim(); templatesUnsupported = false; saveConnection(); refreshCloudUi(); });
+      $("sheet-key").addEventListener("input", function () { connection.key = this.value.trim(); templatesUnsupported = false; saveConnection(); refreshCloudUi(); });
       $("sheet-test").addEventListener("click", function () {
         var st = $("sheet-status");
         connection.url = $("sheet-url").value.trim();
@@ -2943,6 +3158,7 @@
       applyLanguage();
       loadSounds();
       window.addEventListener("online", function () { syncTemplatesFromSheet(); });
+      window.addEventListener("offline", function () { refreshCloudUi(); });
       setTimeout(function () { if (sheetConfigured()) syncTemplatesFromSheet(); }, 1600);
 
       var DRAFT_KEY = "at-update-draft";

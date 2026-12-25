@@ -1,4 +1,4 @@
-const CACHE = "artistry-templates-v1-17";
+const CACHE = "artistry-templates-v1-18";
 const CACHE_PREFIX = "artistry-templates-";
 const ASSETS = [
   "./",
