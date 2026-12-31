@@ -910,7 +910,7 @@
   </script>
   <script>
     (function () {
-      var APP_VERSION = "v1.18";
+      var APP_VERSION = "v1.19";
       var SETTINGS_KEY = "artistry-settings";
       var PROJECTS_KEY = "artistry-projects";
       var MUTE_KEY = "artistry-sound-muted";
@@ -1551,10 +1551,11 @@
       function buildEmail(lang) {
         if (!state.job) return { text: UI[settings.appLang].emailHint, hint: true };
         var name = clientInput.value.trim();
+        var first = firstNameOf(clientInput.value);
         var withOffice = state.job === "install" || state.job === "expand";
         var p = [];
         if (lang === "es") {
-          p.push("Hola " + (name || "[nombre del cliente]") + ":");
+          p.push("Hola " + (first || "[nombre del cliente]") + ":");
           p.push("Gracias por darnos la oportunidad de cotizar el proyecto de " + bareJobNoun(ES.jobNoun[state.job]) + " de su " + (ES.areaBare[state.area] || "[área]") + ". Esperamos tener la posibilidad de trabajar con usted, ganarnos su confianza y completar su proyecto.");
           p.push("Le adjunto la cotización de su proyecto, detallada en la propuesta. Con gusto puedo hablar con usted por teléfono para responder cualquier pregunta que tenga, hacer ajustes o cambios a la propuesta y conversar sobre los tiempos del trabajo.");
           p.push("Como miembro con calificación A+ del Better Business Bureau y como empresa con licencia completa, asegurada y con una excelente reputación, nos encantaría ganarnos su confianza. No dude en comunicarse con nosotros con cualquier pregunta que tenga mientras elige un contratista y toma su decisión.");
@@ -1565,7 +1566,7 @@
           p.push("Saludos cordiales,");
           p.push("Victor y Jonatan");
         } else {
-          p.push("Hello " + (name || "[client name]") + ",");
+          p.push("Hello " + (first || "[client name]") + ",");
           p.push("Thank you for giving us the opportunity to preview your " + (state.area || "[area]") + " " + EN_JOB_NOUN[state.job] + " project. We look forward to the possibility of working with you, earning your business and completing your project.");
           p.push("I have attached a quote for your project, outlined in detail on the proposal. I would be happy to jump on a phone call with you and answer any questions you may have, make adaptations or tweaks to the proposal, as well as discuss timelines regarding the projected work.");
           p.push("As an A+ member of the Better Business Bureau and fully licensed and insured business with a great reputation, we would like to earn your business. Please reach out to us with any questions you may have as you go through the process of choosing a contractor and making your decision.");
