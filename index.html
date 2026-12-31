@@ -168,6 +168,12 @@
     }
     .out .hint { opacity: .7; font-style: italic; }
     .out .ph { color: var(--gold); font-weight: 600; }
+    /* v1.20: editable Subject Line and Email Template boxes */
+    textarea.out.editable { display: block; width: 100%; box-sizing: border-box; font-family: inherit; resize: none; overflow: hidden; outline: none; -webkit-appearance: none; appearance: none; }
+    textarea.out.editable:focus { border-color: var(--accent-2); }
+    textarea.out.editable.is-hint { opacity: .7; font-style: italic; }
+    .reset-tpl { display: inline-block; margin-top: 8px; border: 0; background: transparent; color: var(--label); font-size: 13px; font-weight: 600; padding: 4px 2px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+    .reset-tpl.hidden { display: none; }
     .row { display: flex; gap: 8px; align-items: stretch; margin-top: 10px; }
     .row > .copy { margin-top: 0; flex: 1; }
     .copy, .primary {
@@ -685,7 +691,8 @@
 
     <section class="s" aria-labelledby="email-label">
       <h2 id="email-label" data-i18n="emailTemplate">Email Template</h2>
-      <div class="out" id="email" aria-live="polite"></div>
+      <textarea class="out editable" id="email" aria-labelledby="email-label" spellcheck="true" autocapitalize="sentences"></textarea>
+      <button type="button" class="reset-tpl hidden" id="reset-email-btn" data-sound="none" data-i18n="resetTemplate">Reset to template</button>
       <div class="row">
         <button type="button" class="copy" id="copy-email-btn" data-sound="none" data-i18n="copyEmail">Copy Email</button>
         <div class="lang-toggle" role="group" aria-label="Email language" id="email-lang">
@@ -697,7 +704,8 @@
 
     <section class="s" aria-labelledby="subject-label">
       <h2 id="subject-label" data-i18n="subjectLine">Subject Line</h2>
-      <div class="out" id="subject" aria-live="polite"></div>
+      <textarea class="out editable" id="subject" aria-labelledby="subject-label" spellcheck="true" rows="2"></textarea>
+      <button type="button" class="reset-tpl hidden" id="reset-subject-btn" data-sound="none" data-i18n="resetTemplate">Reset to template</button>
       <div class="row">
         <button type="button" class="copy" id="copy-subject-btn" data-sound="none" data-i18n="copySubject">Copy Subject</button>
       </div>
@@ -910,7 +918,7 @@
   </script>
   <script>
     (function () {
-      var APP_VERSION = "v1.19";
+      var APP_VERSION = "v1.20";
       var SETTINGS_KEY = "artistry-settings";
       var PROJECTS_KEY = "artistry-projects";
       var MUTE_KEY = "artistry-sound-muted";
@@ -935,7 +943,7 @@
           addlComments: "Additional comments", addlCommentsPh: "Optional sentence added to the statement",
           totalCost: "Total Cost", costPh: "e.g. 14500",
           yourStatement: "Your Statement", copyStatement: "Copy Statement", copied: "Copied!", copyFailed: "Copy failed",
-          clear: "Clear", closeProject: "Close Project", confirmClose: "You have unsaved changes. Close without saving?", closeNoSave: "Close Without Saving", clientEmailCard: "Client Email", copy: "Copy", emailTemplate: "Email Template", copyEmail: "Copy Email", textToClient: "Text to Client", copyTextBtn: "Copy Text", subjectLine: "Subject Line", copySubject: "Copy Subject",
+          clear: "Clear", closeProject: "Close Project", confirmClose: "You have unsaved changes. Close without saving?", closeNoSave: "Close Without Saving", clientEmailCard: "Client Email", copy: "Copy", emailTemplate: "Email Template", copyEmail: "Copy Email", textToClient: "Text to Client", copyTextBtn: "Copy Text", subjectLine: "Subject Line", copySubject: "Copy Subject", resetTemplate: "Reset to template",
           saveTo: "Save to", save: "Save", saved: "Saved!",
           templateGenerator: "Template Generator", folders: "Folders", settings: "Settings",
           allFolders: "All folders",
@@ -1003,7 +1011,7 @@
           addlComments: "Comentarios adicionales", addlCommentsPh: "Oración opcional para la descripción",
           totalCost: "Costo total", costPh: "ej. 14500",
           yourStatement: "Su descripción", copyStatement: "Copiar texto", copied: "¡Copiado!", copyFailed: "No se pudo copiar",
-          clear: "Borrar", closeProject: "Cerrar Proyecto", confirmClose: "Tiene cambios sin guardar. ¿Cerrar sin guardar?", closeNoSave: "Cerrar Sin Guardar", clientEmailCard: "Correo del Cliente", copy: "Copiar", emailTemplate: "Plantilla de correo", copyEmail: "Copiar correo", textToClient: "Texto para el cliente", copyTextBtn: "Copiar texto al cliente", subjectLine: "Asunto", copySubject: "Copiar asunto",
+          clear: "Borrar", closeProject: "Cerrar Proyecto", confirmClose: "Tiene cambios sin guardar. ¿Cerrar sin guardar?", closeNoSave: "Cerrar Sin Guardar", clientEmailCard: "Correo del Cliente", copy: "Copiar", emailTemplate: "Plantilla de correo", copyEmail: "Copiar correo", textToClient: "Texto para el cliente", copyTextBtn: "Copiar texto al cliente", subjectLine: "Asunto", copySubject: "Copiar asunto", resetTemplate: "Restablecer plantilla",
           saveTo: "Guardar en", save: "Guardar", saved: "¡Guardado!",
           templateGenerator: "Generador de plantillas", folders: "Archivos", settings: "Configuración",
           allFolders: "Todos los archivos",
@@ -1270,6 +1278,7 @@
         currentView = name;
         if (name === "folders") { renderFolders(); syncTemplatesFromSheet(); }
         if (name === "settings") renderSettings();
+        if (name === "form") { autoSizeBox(emailEl); autoSizeBox(subjectEl); }
         window.scrollTo(0, 0);
         if (push !== false) {
           try { history.pushState({ view: name }, ""); } catch (err) {}
@@ -1580,6 +1589,117 @@
         return { text: p.join("\n\n"), hint: false };
       }
 
+
+      /* ---------------- v1.20: editable Subject Line and Email Template ----------------
+         Each box shows the generated template until the user edits it. Once edited, form changes
+         (area, job, client name, language switch, ...) leave the custom text alone until
+         "Reset to template". Save stores the box text exactly as shown. */
+      var emailCustom = false, subjectCustom = false;
+      var emailCustomText = "", subjectCustomText = "";
+      var resetEmailBtn = $("reset-email-btn"), resetSubjectBtn = $("reset-subject-btn");
+
+      function autoSizeBox(el) {
+        if (!el) return;
+        el.style.height = "auto";
+        var h = el.scrollHeight;
+        if (h > 0) el.style.height = (h + 2) + "px";
+      }
+      function generatedEmail() { var em = buildEmail(emailLang); return em.hint ? "" : em.text; }
+      function generatedSubject() { var sb = buildSubject(emailLang); return sb.hint ? "" : sb.text; }
+      function currentEmailText() { return emailCustom ? emailCustomText : generatedEmail(); }
+      function currentSubjectText() { return subjectCustom ? subjectCustomText : generatedSubject(); }
+      function clearEmailEdits() { emailCustom = false; subjectCustom = false; emailCustomText = ""; subjectCustomText = ""; }
+
+      function renderEmailBoxes() {
+        var em = buildEmail(emailLang);
+        if (emailCustom) {
+          if (emailEl.value !== emailCustomText) emailEl.value = emailCustomText;
+          emailEl.classList.remove("is-hint");
+          emailEl.dataset.copyText = emailCustomText;
+        } else {
+          if (emailEl.value !== em.text || (!em.hint && emailEl.classList.contains("is-hint"))) emailEl.value = em.text;
+          emailEl.classList.toggle("is-hint", !!em.hint);
+          emailEl.dataset.copyText = em.hint ? "" : em.text;
+        }
+        var sb = buildSubject(emailLang);
+        if (subjectCustom) {
+          if (subjectEl.value !== subjectCustomText) subjectEl.value = subjectCustomText;
+          subjectEl.classList.remove("is-hint");
+          subjectEl.dataset.copyText = subjectCustomText;
+        } else {
+          if (subjectEl.value !== sb.text) subjectEl.value = sb.text;
+          subjectEl.classList.toggle("is-hint", !!sb.hint);
+          subjectEl.dataset.copyText = sb.hint ? "" : sb.text;
+        }
+        resetEmailBtn.classList.toggle("hidden", !emailCustom);
+        resetSubjectBtn.classList.toggle("hidden", !subjectCustom);
+        autoSizeBox(emailEl);
+        autoSizeBox(subjectEl);
+      }
+      emailEl.addEventListener("input", function () {
+        emailCustom = true;
+        emailCustomText = emailEl.value;
+        emailEl.classList.remove("is-hint");
+        emailEl.dataset.copyText = emailCustomText;
+        resetEmailBtn.classList.remove("hidden");
+        autoSizeBox(emailEl);
+      });
+      subjectEl.addEventListener("input", function () {
+        subjectCustom = true;
+        subjectCustomText = subjectEl.value;
+        subjectEl.classList.remove("is-hint");
+        subjectEl.dataset.copyText = subjectCustomText;
+        resetSubjectBtn.classList.remove("hidden");
+        autoSizeBox(subjectEl);
+      });
+      resetEmailBtn.addEventListener("click", function () { emailCustom = false; emailCustomText = ""; render(); });
+      resetSubjectBtn.addEventListener("click", function () { subjectCustom = false; subjectCustomText = ""; render(); });
+      window.addEventListener("resize", function () { autoSizeBox(emailEl); autoSizeBox(subjectEl); });
+
+      /* Generated text for a saved record (used to tell a saved template apart from a saved edit). */
+      function generatedForRecord(rec, which) {
+        var d = (rec && rec.data) || {};
+        var savedState = state, savedClient = clientInput.value;
+        var eLang = ((rec && (rec.emailLang || rec.lang)) === "es") ? "es" : "en";
+        var out;
+        try {
+          state = { area: d.area || "", job: d.job || "", sqft: d.sqft || "", material: d.material || "",
+                    quoted: d.quoted || "", permit: d.permit || "", cost: d.cost || "", comments: d.comments || "" };
+          clientInput.value = (rec && rec.client) || "";
+          if (which === "subject") { var sb = buildSubject(eLang); out = sb.hint ? "" : sb.text; }
+          else { var em = buildEmail(eLang); out = em.hint ? "" : em.text; }
+        } finally {
+          state = savedState;
+          clientInput.value = savedClient;
+        }
+        return out;
+      }
+      /* Text a saved record should show: its saved text when present, otherwise the generated template. */
+      function recordEmailTexts(rec) {
+        var hasBody = rec && typeof rec.emailBody === "string" && (rec.emailBody !== "" || rec.emailBodyCustom);
+        var hasSubj = rec && typeof rec.emailSubject === "string" && (rec.emailSubject !== "" || rec.emailSubjectCustom);
+        return {
+          body: hasBody ? rec.emailBody : generatedForRecord(rec, "email"),
+          subject: hasSubj ? rec.emailSubject : generatedForRecord(rec, "subject")
+        };
+      }
+      function recordCustomFlags(rec) {
+        var tx = recordEmailTexts(rec);
+        var bodyCustom, subjCustom;
+        if (rec && typeof rec.emailBodyCustom === "boolean") bodyCustom = rec.emailBodyCustom;
+        else bodyCustom = !!(rec && typeof rec.emailBody === "string" && rec.emailBody !== "" && rec.emailBody !== generatedForRecord(rec, "email"));
+        if (rec && typeof rec.emailSubjectCustom === "boolean") subjCustom = rec.emailSubjectCustom;
+        else subjCustom = !!(rec && typeof rec.emailSubject === "string" && rec.emailSubject !== "" && rec.emailSubject !== generatedForRecord(rec, "subject"));
+        return { body: tx.body, subject: tx.subject, bodyCustom: bodyCustom, subjectCustom: subjCustom };
+      }
+      function loadEmailEditsFromRecord(rec) {
+        clearEmailEdits();
+        if (!rec) return;
+        var f = recordCustomFlags(rec);
+        if (f.bodyCustom) { emailCustom = true; emailCustomText = f.body; }
+        if (f.subjectCustom) { subjectCustom = true; subjectCustomText = f.subject; }
+      }
+
       /* ---------------- rendering ---------------- */
       function autoFolder() {
         if (state.job === "expand") return "extensions";
@@ -1610,13 +1730,7 @@
         }
         statementEl.dataset.copyText = st.hint ? "" : st.text;
 
-        var em = buildEmail(emailLang);
-        emailEl.innerHTML = em.hint ? '<span class="hint">' + escapeHtml(em.text) + "</span>" : highlightPlaceholders(em.text);
-        emailEl.dataset.copyText = em.hint ? "" : em.text;
-
-        var sb = buildSubject(emailLang);
-        subjectEl.innerHTML = sb.hint ? '<span class="hint">' + escapeHtml(sb.text) + "</span>" : highlightPlaceholders(sb.text);
-        subjectEl.dataset.copyText = sb.hint ? "" : sb.text;
+        renderEmailBoxes();
 
         var ct = buildClientText(textLang);
         clientTextEl.textContent = ct;
@@ -1843,6 +1957,7 @@
       });
 
       function resetForm() {
+        clearEmailEdits();
         state = blankState();
         outLang = settings.tplLang;
         emailLang = settings.tplLang;
@@ -1951,7 +2066,11 @@
           emailLang: emailLang,
           textLang: textLang,
           statement: st.hint ? "" : st.text,
-          email: em.hint ? "" : em.text,
+          email: currentEmailText(),
+          emailBody: currentEmailText(),
+          emailSubject: currentSubjectText(),
+          emailBodyCustom: !!emailCustom,
+          emailSubjectCustom: !!subjectCustom,
           created: now,
           updated: now
         };
@@ -1997,6 +2116,7 @@
         emailLang = (p.emailLang || p.lang) === "es" ? "es" : "en";
         textLang = (p.textLang || settings.tplLang) === "es" ? "es" : "en";
         editingId = p.id;
+        loadEmailEditsFromRecord(p);
         clientInput.value = p.client || "";
         descInput.value = p.description || "";
         commentsInput.value = d.comments || "";
@@ -2621,7 +2741,9 @@
           textLang: (rec.textLang || settings.tplLang) === "es" ? "es" : "en",
           created: String(rec.created || rec.updated || new Date().toISOString()),
           updated: String(rec.updated || rec.created || new Date().toISOString()),
-          deleted: false
+          deleted: false,
+          emailSubject: recordEmailTexts(rec).subject,
+          emailBody: recordEmailTexts(rec).body
         };
       }
       function sheetTemplateToProject(tpl, existing) {
@@ -2656,7 +2778,9 @@
           emailLang: (tpl.emailLang || tpl.lang) === "es" ? "es" : "en",
           textLang: (tpl.textLang || settings.tplLang) === "es" ? "es" : "en",
           created: String(tpl.created || tpl.updated || new Date().toISOString()),
-          updated: String(tpl.updated || tpl.created || new Date().toISOString())
+          updated: String(tpl.updated || tpl.created || new Date().toISOString()),
+          emailSubject: tpl.emailSubject === undefined || tpl.emailSubject === null ? (existing && existing.emailSubject) : String(tpl.emailSubject),
+          emailBody: tpl.emailBody === undefined || tpl.emailBody === null ? (existing && existing.emailBody) : String(tpl.emailBody)
         };
       }
       function sheetPost(body) {
@@ -3187,7 +3311,11 @@
           textLang: textLang,
           folder: (saveToSel && saveToSel.value) || "",
           editingId: editingId || "",
-          clientId: (pickedClient && pickedClient.id) || ""
+          clientId: (pickedClient && pickedClient.id) || "",
+          emailText: currentEmailText(),
+          subjectText: currentSubjectText(),
+          emailCustom: !!emailCustom,
+          subjectCustom: !!subjectCustom
         };
       }
 
@@ -3217,6 +3345,8 @@
           if (snap.emailLang !== ((p.emailLang || p.lang) === "es" ? "es" : "en")) return true;
           if (snap.textLang !== ((p.textLang || settings.tplLang) === "es" ? "es" : "en")) return true;
           if (snap.folder && p.folder && snap.folder !== p.folder) return true;
+          var savedTx = recordCustomFlags(p);
+          if (snap.emailText !== savedTx.body || snap.subjectText !== savedTx.subject) return true;
           return false;
         }
         if (snap.client || snap.description || snap.comments) return true;
@@ -3226,6 +3356,7 @@
         if (snap.permit !== (blank.permit || "")) return true;
         if (snap.lang !== settings.tplLang || snap.emailLang !== settings.tplLang) return true;
         if (snap.textLang !== settings.tplLang) return true;
+        if (snap.emailCustom || snap.subjectCustom) return true;
         return false;
       }
 
@@ -3238,6 +3369,7 @@
         try {
           sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
             snap: currentFormSnapshot(),
+            emailEdit: { custom: !!emailCustom, text: emailCustomText, subjectCustom: !!subjectCustom, subjectText: subjectCustomText },
             saveToManual: !!saveToManual,
             currentView: currentView,
             started: started
@@ -3267,6 +3399,13 @@
         emailLang = s.emailLang === "es" ? "es" : "en";
         textLang = (s.textLang || settings.tplLang) === "es" ? "es" : "en";
         editingId = s.editingId || null;
+        clearEmailEdits();
+        if (d.emailEdit) {
+          if (d.emailEdit.custom) { emailCustom = true; emailCustomText = String(d.emailEdit.text || ""); }
+          if (d.emailEdit.subjectCustom) { subjectCustom = true; subjectCustomText = String(d.emailEdit.subjectText || ""); }
+        } else if (editingId) {
+          loadEmailEditsFromRecord(loadProjects().filter(function (x) { return x.id === editingId; })[0]);
+        }
         pickedClient = s.clientId ? { id: s.clientId, name: s.client || "" } : null;
         clientInput.value = s.client || "";
         descInput.value = s.description || "";
