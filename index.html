@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Copyright © 2026–2027 Artistry Pavers, L.L.C. All rights reserved. This software, including its code, design, graphics, icons and written content, is the property of Artistry Pavers, L.L.C. No part of it may be copied, modified, distributed, or used to create other works without prior written permission from Artistry Pavers, L.L.C. The Artistry Pavers and Artistry Suite names and logos are the property of Artistry Pavers, L.L.C. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -554,7 +555,49 @@
     .pick-item .pn { font-weight: 700; font-size: 15px; }
     .pick-item .pa { font-size: 13px; color: var(--muted-text); margin-top: 2px; }
     #sheet-sync { min-height: 1.2em; }
-</style>
+    .copyright {
+      margin: auto 0 0;
+      font-size: 11px;
+      line-height: 1.2;
+      font-weight: 400;
+      color: #a8a8a8;
+      text-align: center;
+    }
+    body.light .copyright { color: #7d857f; }
+    .copyright { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .copyright:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; border-radius: 3px; }
+    .copyright-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(0, 0, 0, .68);
+    }
+    .copyright-dialog {
+      width: 100%;
+      max-width: 380px;
+      max-height: calc(100dvh - 40px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 22px 20px 20px;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--accent);
+      border-radius: 16px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, .4);
+      text-align: left;
+      overflow-wrap: break-word;
+    }
+    .copyright-dialog h2 { margin: 0 0 12px; font-size: 19px; line-height: 1.3; color: var(--text); text-align: center; }
+    .copyright-dialog p { margin: 0 0 18px; font-size: 15px; line-height: 1.5; }
+    /* Templates start screen is centered and has z-index 100: pin the footer to its bottom. */
+    #start .copyright { position: absolute; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); margin: 0; }
+    body.light #start .copyright { color: #a8a8a8; }
+    .copyright-overlay { z-index: 1000; }
+  </style>
 </head>
 <body class="on-start">
   <div id="app" aria-hidden="true">
@@ -892,9 +935,18 @@
     <button type="button" class="gear" id="go-settings" data-sound="none" data-i18n-aria="settings" aria-label="Settings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94a7.5 7.5 0 0 0 .06-.94 7.5 7.5 0 0 0-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.48a.5.5 0 0 0 .12.64l2.03 1.58a7.5 7.5 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.04.7 1.63.94l.36 2.54c.05.24.25.42.49.42h3.8c.24 0 .45-.18.49-.42l.36-2.54c.59-.24 1.13-.56 1.63-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
     </button>
+    <p class="copyright" id="copyright" data-i18n="copyright" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="copyright-dialog">© 2026–2027 Artistry Pavers, L.L.C. All rights reserved.</p>
   </div>
 
   <div id="toast" role="status" aria-live="polite"></div>
+
+  <div class="copyright-overlay hidden" id="copyright-overlay">
+    <div class="copyright-dialog" id="copyright-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="copyright-title">
+      <h2 id="copyright-title" data-i18n="copyrightTitle">Copyright notice</h2>
+      <p id="copyright-text" data-i18n="copyrightText">Copyright © 2026–2027 Artistry Pavers, L.L.C. All rights reserved. This software, including its code, design, graphics, icons and written content, is the property of Artistry Pavers, L.L.C. No part of it may be copied, modified, distributed, or used to create other works without prior written permission from Artistry Pavers, L.L.C. The Artistry Pavers and Artistry Suite names and logos are the property of Artistry Pavers, L.L.C.</p>
+      <button type="button" class="primary" id="copyright-close" data-i18n="copyrightClose">Close</button>
+    </div>
+  </div>
   <!-- Close Project asks first when there are unsaved changes. -->
   <div id="close-guard" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="close-guard-msg">
     <div class="modal-card">
@@ -918,7 +970,7 @@
   </script>
   <script>
     (function () {
-      var APP_VERSION = "v1.20";
+      var APP_VERSION = "v1.21";
       var SETTINGS_KEY = "artistry-settings";
       var PROJECTS_KEY = "artistry-projects";
       var MUTE_KEY = "artistry-sound-muted";
@@ -932,6 +984,10 @@
       /* ---------------- UI text ---------------- */
       var UI = {
         en: {
+          copyright: "© 2026–2027 Artistry Pavers, L.L.C. All rights reserved.",
+          copyrightTitle: "Copyright notice",
+          copyrightText: "Copyright © 2026–2027 Artistry Pavers, L.L.C. All rights reserved. This software, including its code, design, graphics, icons and written content, is the property of Artistry Pavers, L.L.C. No part of it may be copied, modified, distributed, or used to create other works without prior written permission from Artistry Pavers, L.L.C. The Artistry Pavers and Artistry Suite names and logos are the property of Artistry Pavers, L.L.C.",
+          copyrightClose: "Close",
           home: "Home", hub: "Hub", client: "Client", clientName: "Name", clientPh: "e.g. John Smith",
           projectDesc: "Project Description", descPh: "Short note about the project",
           area: "Area", driveway: "Driveway", patio: "Patio", poolDeck: "Pool Deck", walkway: "Walkway",
@@ -1000,6 +1056,10 @@
           updateReady: "New version ready, tap to refresh"
         },
         es: {
+          copyright: "© 2026–2027 Artistry Pavers, L.L.C. Todos los derechos reservados.",
+          copyrightTitle: "Aviso de derechos de autor",
+          copyrightText: "Derechos de autor © 2026–2027 Artistry Pavers, L.L.C. Todos los derechos reservados. Este software, incluidos su código, diseño, gráficos, iconos y contenido escrito, es propiedad de Artistry Pavers, L.L.C. Ninguna parte de este software puede copiarse, modificarse, distribuirse ni utilizarse para crear otras obras sin el permiso previo por escrito de Artistry Pavers, L.L.C. Los nombres y logotipos de Artistry Pavers y Artistry Suite son propiedad de Artistry Pavers, L.L.C.",
+          copyrightClose: "Cerrar",
           home: "Inicio", hub: "Central", client: "Cliente", clientName: "Nombre", clientPh: "ej. Juan Pérez",
           projectDesc: "Descripción del proyecto", descPh: "Nota breve sobre el proyecto",
           area: "Área", driveway: "Entrada de autos", patio: "Patio", poolDeck: "Deck de piscina", walkway: "Pasillo",
@@ -2066,6 +2126,8 @@
           emailLang: emailLang,
           textLang: textLang,
           statement: st.hint ? "" : st.text,
+          clientText: buildClientText(textLang),
+          fullSync: true,
           email: currentEmailText(),
           emailBody: currentEmailText(),
           emailSubject: currentSubjectText(),
@@ -2720,9 +2782,31 @@
         var m = loadTombstones();
         if (m[id]) { delete m[id]; storeTombstones(m); }
       }
+      // v1.21: full project fields for Artistry Estimates.
+      var TPL_FULL_FIELDS = ["statement", "clientText", "street", "city", "state", "zip", "phone", "clientEmail"];
+      function fillMissingFullFields(loc, tpl) {
+        var filled = false;
+        TPL_FULL_FIELDS.forEach(function (k) {
+          if (!loc[k] && tpl[k] !== undefined && tpl[k] !== null && tpl[k] !== "") {
+            loc[k] = String(tpl[k]);
+            filled = true;
+          }
+        });
+        return filled;
+      }
+      function clientTextForRecord(rec) {
+        if (typeof rec.clientText === "string" && rec.clientText !== "") return rec.clientText;
+        var savedClient = clientInput.value;
+        try {
+          clientInput.value = rec.client || "";
+          return buildClientText(rec.textLang || settings.tplLang);
+        } finally {
+          clientInput.value = savedClient;
+        }
+      }
       function projectToSheetTemplate(rec) {
         var d = (rec && rec.data) || {};
-        return {
+        return Object.assign(projectFullFields(rec), {
           id: String(rec.id || ""),
           clientId: String(rec.clientId || ""),
           client: String(rec.client || ""),
@@ -2744,9 +2828,37 @@
           deleted: false,
           emailSubject: recordEmailTexts(rec).subject,
           emailBody: recordEmailTexts(rec).body
-        };
+        });
+      }
+      function projectFullFields(rec) {
+        var out = { clientText: clientTextForRecord(rec) };
+        if (typeof rec.statement === "string" && rec.statement !== "") out.statement = rec.statement;
+        ["street", "city", "state", "zip", "phone", "clientEmail"].forEach(function (k) {
+          var v = rec[k] || (k === "clientEmail" ? rec.emailAddress : "");
+          // Older records may never have stored contacts on this device; don't blank the sheet with them.
+          if (v || (rec.fullSync === true && rec[k] !== undefined)) out[k] = String(v || "");
+        });
+        return out;
       }
       function sheetTemplateToProject(tpl, existing) {
+        var proj = sheetTemplateToProjectBase(tpl, existing);
+        // Local value first, then the sheet's Templates row, then the Clients cache.
+        TPL_FULL_FIELDS.forEach(function (k) {
+          var fallback = proj[k] || "";
+          var cid = String(tpl.clientId || (existing && existing.clientId) || "");
+          var sameClient = !existing || !cid || !existing.clientId || existing.clientId === cid;
+          var newer = existing && String(tpl.updated || tpl.created || "") > String(existing.updated || existing.created || "");
+          if (newer && tpl[k] !== undefined && tpl[k] !== null && tpl[k] !== "") {
+            proj[k] = String(tpl[k]);
+            return;
+          }
+          proj[k] = (existing && (sameClient || k === "statement" || k === "clientText") && existing[k]) || "";
+          if (!proj[k] && tpl[k] !== undefined && tpl[k] !== null && tpl[k] !== "") proj[k] = String(tpl[k]);
+          if (!proj[k]) proj[k] = fallback;
+        });
+        return proj;
+      }
+      function sheetTemplateToProjectBase(tpl, existing) {
         var folder = FOLDERS.indexOf(tpl.folder) !== -1 ? tpl.folder : "driveways";
         var cid = String(tpl.clientId || (existing && existing.clientId) || "");
         var cached = cid ? findCachedRow(cid) : null;
@@ -2989,6 +3101,8 @@
               changed = true;
             } else if (lTs > rTs) {
               toPushUp.push(loc);
+            } else if (fillMissingFullFields(loc, r)) {
+              changed = true;
             }
           });
 
@@ -3276,6 +3390,37 @@
           st.textContent = err && err.message === "unauthorized" ? t("testBadKey") : t("testFail");
         });
       });
+
+      /* ---------------- copyright notice ---------------- */
+      (function bindCopyright() {
+        var trigger = $("copyright"), overlay = $("copyright-overlay"), closeBtn = $("copyright-close");
+        function isOpen() { return !overlay.classList.contains("hidden"); }
+        function open() {
+          overlay.classList.remove("hidden");
+          overlay.querySelector(".copyright-dialog").scrollTop = 0;
+          closeBtn.focus();
+        }
+        function close() {
+          if (!isOpen()) return;
+          overlay.classList.add("hidden");
+          trigger.focus();
+        }
+        trigger.addEventListener("click", open);
+        trigger.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
+        });
+        closeBtn.addEventListener("click", close);
+        overlay.addEventListener("click", function (e) { if (e.target === overlay) close(); });
+        document.addEventListener("keydown", function (e) {
+          if (!isOpen()) return;
+          if (e.key === "Escape") { e.preventDefault(); close(); }
+          else if (e.key === "Tab") {
+            e.preventDefault();
+            var dialog = $("copyright-dialog");
+            (document.activeElement === closeBtn ? dialog : closeBtn).focus();
+          }
+        });
+      })();
 
       /* ---------------- boot ---------------- */
       applyTheme();

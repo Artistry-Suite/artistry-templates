@@ -1,4 +1,5 @@
-const CACHE = "artistry-templates-v1-20";
+/* Copyright © 2026–2027 Artistry Pavers, L.L.C. All rights reserved. This software, including its code, design, graphics, icons and written content, is the property of Artistry Pavers, L.L.C. No part of it may be copied, modified, distributed, or used to create other works without prior written permission from Artistry Pavers, L.L.C. The Artistry Pavers and Artistry Suite names and logos are the property of Artistry Pavers, L.L.C. */
+const CACHE = "artistry-templates-v1-21";
 const CACHE_PREFIX = "artistry-templates-";
 const ASSETS = [
   "./",

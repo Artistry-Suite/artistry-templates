@@ -13,9 +13,11 @@ Bilingual (English/Spanish, formal usted) phone PWA that generates hardscaping s
 - `favicon.ico`, `icons/` — app icons.
 - `sounds/` — `1up.mp3` (Save), `coin.mp3` (Copy), `click.mp3`.
 - `BOT-MAP.md` — this file.
+- `LICENSE` — proprietary copyright notice of Artistry Pavers, L.L.C. (same as Launcher); commit it with releases.
 - `README.md`, `robots.txt`, `.nojekyll` — repo and hosting files.
 
 ## Features (`index.html`)
+- Copyright notice: footer `#copyright` at the bottom of the start screen opens the pop-up `#copyright-overlay`; `bindCopyright`; EN/ES strings `copyright`, `copyrightTitle`, `copyrightText`, `copyrightClose` in `UI`. The same license text is a comment at the top of `index.html` and `sw.js`.
 - Statement: `buildStatement`
 - Email, subject line, text to client: `buildEmail` (first-name greeting via `firstNameOf`), `buildSubject` (full name), `buildClientText`; rendered by `render`
 - Editable email and subject, Reset to template: `renderEmailBoxes`, `currentEmailText`, `currentSubjectText`, `loadEmailEditsFromRecord`, `recordEmailTexts`, `clearEmailEdits`; buttons `reset-email-btn`, `reset-subject-btn`
@@ -24,7 +26,7 @@ Bilingual (English/Spanish, formal usted) phone PWA that generates hardscaping s
 - Client email card: `renderEmailCard`
 - Sounds: `loadSounds`, `playSound`, `setMuted`
 - Folders and sync status: `renderFolders`, `projectCloudState`, `renderCloudBar`, `refreshCloudUi`, `loadSyncedMap`, `markTemplateSynced`
-- Templates sheet sync and queue: `syncTemplatesFromSheet`, `projectToSheetTemplate`, `sheetTemplateToProject`, `sheetTemplateUpsert` (GET, POST for long URLs via `sheetPost`), `syncTemplateUpsert`, `syncTemplateDelete`, `queueTemplateOp`, `flushTemplateQueue`, `recordTombstone`
+- Templates sheet sync and queue: `syncTemplatesFromSheet`, `projectToSheetTemplate`, `sheetTemplateToProject`, `projectFullFields`, `fillMissingFullFields`, `sheetTemplateUpsert` (GET, POST for long URLs via `sheetPost`), `syncTemplateUpsert`, `syncTemplateDelete`, `queueTemplateOp`, `flushTemplateQueue`, `recordTombstone`
 - Clients sheet sync and queue: `sheetRequest`, `fetchClients`, `buildSheetClient`, `sheetUpsert`, `syncProjectToSheet`, `queueWrite`, `flushSheetQueue`
 - Settings and languages: `renderSettings`, `saveSettings`, `applyLanguage`, `applyTheme`, `t` (UI strings in `UI`), `saveConnection`, `readSharedConnection`
 - Backup / restore: handlers for `backup-btn`, `restore-btn`, `restore-file`; `backupFileName`, `downloadBlob`
@@ -32,9 +34,9 @@ Bilingual (English/Spanish, formal usted) phone PWA that generates hardscaping s
 
 ## Shared Apps Script
 Local copy: `/workspace/artistry-suite-data/apps-script/Code.gs` (not in this repo). Templates owns only:
-- The `Templates` tab, 21 columns: A Project ID, B Client ID, C Client Name, D Folder, E Description, F Area, G Job Type, H Sq Ft, I Material, J Quoted, K Permit, L Cost, M Additional Comments, N Statement Lang, O Email Lang, P Text Lang, Q Created, R Updated, S Deleted, T Email Subject, U Email Body.
+- The `Templates` tab, 29 columns: A Project ID, B Client ID, C Client Name, D Folder, E Description, F Area, G Job Type, H Sq Ft, I Material, J Quoted, K Permit, L Cost, M Additional Comments, N Statement Lang, O Email Lang, P Text Lang, Q Created, R Updated, S Deleted, T Email Subject, U Email Body, V Statement, W Client Text, X Street, Y City, Z State, AA Zip, AB Phone, AC Client Email. `templates_list` returns V–AC as `statement`, `clientText`, `street`, `city`, `state`, `zip`, `phone`, `clientEmail`.
 - Actions in `doGet`/`doPost`: `templates_list`, `templates_upsert`, `templates_delete`.
-- Helpers: `templatesSheet_`, `findTemplateRow_`, `listTemplates_`, `upsertTemplate_`, `deleteTemplate_`; V120 helpers `ensureTemplateEmailColumns_`, `emailText_`, `readTemplateEmailColumns_`, `writeTemplateEmailColumns_`, `listTemplatesV120_`, `upsertTemplateV120_` (the V120 list/upsert branches run first).
+- Helpers: `templatesSheet_`, `findTemplateRow_`, `listTemplates_`, `upsertTemplate_`, `deleteTemplate_`; V120 helpers `ensureTemplateEmailColumns_`, `emailText_`, `readTemplateEmailColumns_`, `writeTemplateEmailColumns_`, `listTemplatesV120_`, `upsertTemplateV120_`; V121 helpers `ensureTemplateFullColumns_`, `listTemplatesV121_`, `upsertTemplateV121_` (the V121 list/upsert branches run first).
 
 Rule: start from the latest shared `Code.gs`, only add to it, and change only Templates code. Never remove or alter Clients, Routes Visits, or any other app's code.
 
@@ -43,7 +45,7 @@ Rule: start from the latest shared `Code.gs`, only add to it, and change only Te
 - sessionStorage: `at-update-draft` (draft kept across an update reload).
 
 ## Publishing
-- Current version: **v1.20**. Publish only after Victor approves.
+- Current version: **v1.21**. Publish only after Victor approves.
 - Numbering: v1.x, matching Artistry Estimates. Set `APP_VERSION` in `index.html` and the service worker cache to `artistry-templates-v1-NN` (for example `artistry-templates-v1-20`).
 - Save a local snapshot in `versions/v1.NN-YYYY-MM-DD/`.
 - Publish from a clean clone. Commit as `Artistry-Suite <362548080+Artistry-Suite@users.noreply.github.com>`. Check `git status` first.
@@ -54,4 +56,4 @@ Rule: start from the latest shared `Code.gs`, only add to it, and change only Te
 ## Quirks
 - The sheet key and URL are never put in code, the repo, backups, or chat. Every sheet request sends them from the device.
 - Test only against a local mock, never the real Google Sheet.
-- `Code.gs` prefixes email subject/body values starting with `=`, `+`, `-`, or `@` with an apostrophe (`'`) so Google Sheets stores them as text, not formulas.
+- `Code.gs` prefixes email subject/body and V–AC values starting with `=`, `+`, `-`, or `@` with an apostrophe (`'`) so Google Sheets stores them as text, not formulas.
